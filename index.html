@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon Frigo</title>
+<style>
+/* Palette : nuit verte, papier, menthe (frais), tomate (manque) */
+html,body{margin:0;padding:0;background:#16221e;color:#edefe6;font-family:Arial,Helvetica,sans-serif;font-size:16px}
+h1,h2,.clock{font-family:Georgia,"Times New Roman",serif;font-weight:normal;margin:0}
+.wrap{padding:12px}
+.top{overflow:hidden;padding:4px 4px 12px}
+.top .name{float:left;font-size:28px;color:#7fd1c0}
+.top .clock{float:right;font-size:28px;text-align:right}
+.col{float:left;width:50%;box-sizing:border-box;-webkit-box-sizing:border-box;padding:0 6px}
+.panel{background:#1f322c;border-radius:6px;padding:12px;margin-bottom:12px}
+h2{font-size:20px;margin-bottom:10px;color:#7fd1c0}
+.clear{clear:both}
+
+/* Meteo */
+.day{float:left;width:14.28%;box-sizing:border-box;-webkit-box-sizing:border-box;text-align:center;padding:4px 2px}
+.day .d{font-weight:bold}
+.day .t{font-size:18px;margin:4px 0}
+.day .l{font-size:12px;color:#b9c4b8;min-height:30px}
+.day .r{font-size:12px;color:#7fd1c0}
+.msg{color:#b9c4b8;font-size:14px}
+
+/* Boutons et champs */
+button{font-size:18px;border:0;border-radius:4px;padding:8px 14px;background:#7fd1c0;color:#16221e;cursor:pointer}
+button.alt{background:#2c463e;color:#edefe6}
+input,select{font-size:16px;padding:8px;border:0;border-radius:4px;background:#edefe6;color:#16221e;box-sizing:border-box;-webkit-box-sizing:border-box}
+.tabs button{padding:6px 8px;font-size:14px;margin:0 2px 6px 0}
+.tabs button.on{background:#7fd1c0;color:#16221e}
+.tabs button.off{background:#2c463e;color:#edefe6}
+.add{margin-top:10px;overflow:hidden}
+.add input{width:58%;float:left;margin-right:2%}
+.add button{float:right;width:38%}
+
+/* Listes */
+.row{overflow:hidden;padding:8px 0;border-top:1px solid #2c463e}
+.row .txt{float:left;width:48%;padding-top:8px;font-size:17px}
+.row .ctl{float:right;text-align:right}
+.row .ctl button{min-width:44px}
+.row .q{display:inline-block;min-width:34px;text-align:center;font-size:20px}
+.row.low .txt{color:#e8573f}
+.row.low .q{color:#e8573f;font-weight:bold}
+.row.done .txt{text-decoration:line-through;color:#8a978c}
+.small{font-size:12px;color:#b9c4b8}
+.stockadd input.n{width:44%;float:left;margin-right:2%}
+.stockadd input.s{width:16%;float:left;margin-right:2%}
+.stockadd button{float:right;width:32%}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="name">Mon Frigo <span id="net" style="font-size:12px;color:#b9c4b8"></span></div>
+    <div class="clock" id="clock"></div>
+  </div>
+
+  <div class="col">
+    <div class="panel">
+      <h2>Météo de la semaine</h2>
+      <div id="meteo"><div class="msg">Chargement…</div></div>
+      <div class="clear"></div>
+    </div>
+    <div class="panel">
+      <h2>Tâches</h2>
+      <div class="tabs" id="tabs"></div>
+      <div id="taches"></div>
+      <div class="add">
+        <input type="text" id="tacheTxt" placeholder="Nouvelle tâche">
+        <button id="tacheBtn">Ajouter</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="panel">
+      <h2>Stock du frigo</h2>
+      <div id="alerte" class="msg"></div>
+      <div id="stock"></div>
+      <div class="add stockadd">
+        <input type="text" class="n" id="sNom" placeholder="Produit">
+        <input type="number" class="s" id="sQte" placeholder="Qté" value="1">
+        <input type="number" class="s" id="sMin" placeholder="Min" value="1">
+        <button id="sBtn">Ajouter</button>
+      </div>
+      <div class="small" style="margin-top:6px">Qté = quantité actuelle. Min = seuil sous lequel le produit passe en rouge.</div>
+    </div>
+  </div>
+  <div class="clear"></div>
+</div>
+
+<script>
+// Compatible anciens navigateurs : pas de fetch, pas de "=>", pas de let/const.
+
+// ---- A MODIFIER : ta localisation pour la météo et l'adresse de ta base ----
+var CONFIG = {
+  lat: 50.36, lon: 3.52, ville: "Valenciennes",
+  db: "https://mon-frigo-e5fa5-default-rtdb.europe-west1.firebasedatabase.app"
+};
+
+var JOURS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
+var JOURS_LONGS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+// ---- Outils ----
+function charger(cle, defaut) {
+  try { var v = window.localStorage.getItem(cle); return v ? JSON.parse(v) : defaut; }
+  catch (e) { return defaut; }
+}
+function sauver(cle, valeur) {
+  try { window.localStorage.setItem(cle, JSON.stringify(valeur)); } catch (e) {}
+}
+function el(tag, cls, txt) {
+  var n = document.createElement(tag);
+  if (cls) { n.className = cls; }
+  if (txt !== undefined) { n.appendChild(document.createTextNode(txt)); }
+  return n;
+}
+function vider(n) { while (n.firstChild) { n.removeChild(n.firstChild); } }
+function $(id) { return document.getElementById(id); }
+function nouvelId() { return "i" + new Date().getTime() + Math.floor(Math.random() * 1000); }
+
+// ---- Base en ligne (Firebase, via adresse web simple) ----
+var derniereEcriture = 0;
+var derniereSignature = "";
+
+function statut(enLigne) {
+  $("net").innerHTML = "";
+  $("net").appendChild(document.createTextNode(enLigne ? "• en ligne" : "• hors ligne"));
+  $("net").style.color = enLigne ? "#7fd1c0" : "#e8573f";
+}
+function api(methode, chemin, corps, ok, ko) {
+  var req = new XMLHttpRequest();
+  req.onreadystatechange = function () {
+    if (req.readyState !== 4) { return; }
+    if (req.status >= 200 && req.status < 300) { if (ok) { ok(req.responseText); } }
+    else { if (ko) { ko(); } }
+  };
+  req.open(methode, CONFIG.db + chemin + ".json", true);
+  req.send(corps === null ? null : JSON.stringify(corps));
+}
+function ecrire(chemin, valeur) {
+  derniereEcriture = new Date().getTime();
+  api("PUT", chemin, valeur, function () { statut(true); }, function () { statut(false); });
+}
+function supprimerEnLigne(chemin) {
+  derniereEcriture = new Date().getTime();
+  api("DELETE", chemin, null, function () { statut(true); }, function () { statut(false); });
+}
+function versListe(obj) {
+  var out = [], k;
+  if (obj) {
+    for (k in obj) {
+      if (obj.hasOwnProperty(k) && obj[k]) { obj[k].id = k; out.push(obj[k]); }
+    }
+  }
+  return out;
+}
+function ecrireStock(p) { ecrire("/frigo/stock/" + p.id, { nom: p.nom, qte: p.qte, min: p.min }); }
+function ecrireTache(t) { ecrire("/frigo/taches/" + t.id, { jour: t.jour, texte: t.texte, fait: t.fait }); }
+
+function synchroniser() {
+  api("GET", "/frigo", null, function (txt) {
+    statut(true);
+    // On ignore la réponse juste après une modification locale, pour ne pas l'écraser.
+    if (new Date().getTime() - derniereEcriture < 3000) { return; }
+    if (txt === derniereSignature) { return; }
+    var d;
+    try { d = JSON.parse(txt) || {}; } catch (e) { return; }
+    derniereSignature = txt;
+    stock = versListe(d.stock);
+    taches = versListe(d.taches);
+    sauver("stock", stock); sauver("taches", taches);
+    afficherStock(); afficherTaches();
+  }, function () { statut(false); });
+}
+
+// ---- Horloge ----
+function majHorloge() {
+  var d = new Date();
+  var h = (d.getHours() < 10 ? "0" : "") + d.getHours();
+  var m = (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+  $("clock").innerHTML = h + ":" + m + "<br><span style='font-size:14px;color:#b9c4b8'>" +
+    JOURS_LONGS[d.getDay()] + " " + d.getDate() + " " + MOIS[d.getMonth()] + "</span>";
+}
+
+// ---- Météo (Open-Meteo, gratuit, sans clé) ----
+function libelleMeteo(c) {
+  if (c === 0) { return "Dégagé"; }
+  if (c <= 2) { return "Peu nuageux"; }
+  if (c === 3) { return "Couvert"; }
+  if (c === 45 || c === 48) { return "Brouillard"; }
+  if (c >= 51 && c <= 57) { return "Bruine"; }
+  if (c >= 61 && c <= 67) { return "Pluie"; }
+  if (c >= 71 && c <= 77) { return "Neige"; }
+  if (c >= 80 && c <= 82) { return "Averses"; }
+  if (c === 85 || c === 86) { return "Averses de neige"; }
+  if (c >= 95) { return "Orage"; }
+  return "";
+}
+function afficherMeteo(data) {
+  var box = $("meteo");
+  vider(box);
+  var dj = data.daily, i;
+  for (i = 0; i < dj.time.length; i++) {
+    var p = dj.time[i].split("-");
+    var date = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+    var j = el("div", "day");
+    j.appendChild(el("div", "d", i === 0 ? "Auj." : JOURS[date.getDay()]));
+    j.appendChild(el("div", "t", Math.round(dj.temperature_2m_max[i]) + "° / " + Math.round(dj.temperature_2m_min[i]) + "°"));
+    j.appendChild(el("div", "l", libelleMeteo(dj.weathercode[i])));
+    j.appendChild(el("div", "r", dj.precipitation_probability_max[i] + " % pluie"));
+    box.appendChild(j);
+  }
+}
+function chargerMeteo() {
+  var url = "https://api.open-meteo.com/v1/forecast?latitude=" + CONFIG.lat + "&longitude=" + CONFIG.lon +
+    "&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7";
+  var req = new XMLHttpRequest();
+  req.onreadystatechange = function () {
+    if (req.readyState !== 4) { return; }
+    if (req.status === 200) {
+      try {
+        var data = JSON.parse(req.responseText);
+        sauver("meteo", data);
+        afficherMeteo(data);
+        return;
+      } catch (e) {}
+    }
+    var ancien = charger("meteo", null);
+    if (ancien) { afficherMeteo(ancien); }
+    else { vider($("meteo")); $("meteo").appendChild(el("div", "msg", "Météo indisponible. Vérifie le Wi-Fi.")); }
+  };
+  req.open("GET", url, true);
+  req.send();
+}
+
+// ---- Tâches par jour ----
+var taches = charger("taches", []);
+var jourChoisi = new Date().getDay();
+
+function afficherTabs() {
+  var box = $("tabs"), i;
+  vider(box);
+  for (i = 0; i < 7; i++) {
+    var j = (i + 1) % 7; // commence par lundi
+    var b = el("button", j === jourChoisi ? "on" : "off", JOURS[j]);
+    b.setAttribute("data-jour", j);
+    box.appendChild(b);
+  }
+}
+function afficherTaches() {
+  var box = $("taches"), i, nb = 0;
+  vider(box);
+  for (i = 0; i < taches.length; i++) {
+    var t = taches[i];
+    if (t.jour !== jourChoisi) { continue; }
+    nb++;
+    var r = el("div", "row" + (t.fait ? " done" : ""));
+    r.appendChild(el("div", "txt", t.texte));
+    var c = el("div", "ctl");
+    var bf = el("button", "alt", t.fait ? "Rouvrir" : "Fait");
+    bf.setAttribute("data-act", "fait"); bf.setAttribute("data-id", t.id);
+    var bs = el("button", "alt", "×");
+    bs.setAttribute("data-act", "suppr"); bs.setAttribute("data-id", t.id);
+    c.appendChild(bf); c.appendChild(document.createTextNode(" ")); c.appendChild(bs);
+    r.appendChild(c);
+    box.appendChild(r);
+  }
+  if (nb === 0) { box.appendChild(el("div", "msg", "Aucune tâche ce jour-là.")); }
+}
+function ajouterTache() {
+  var champ = $("tacheTxt"), texte = champ.value.replace(/^\s+|\s+$/g, "");
+  if (!texte) { return; }
+  var t = { id: nouvelId(), jour: jourChoisi, texte: texte, fait: false };
+  taches.push(t);
+  sauver("taches", taches);
+  ecrireTache(t);
+  champ.value = "";
+  afficherTaches();
+}
+
+// ---- Stock ----
+var stock = charger("stock", []);
+
+function afficherStock() {
+  var box = $("stock"), i, manque = [];
+  vider(box);
+  var liste = stock.slice(0);
+  liste.sort(function (a, b) {
+    var la = a.qte < a.min ? 0 : 1, lb = b.qte < b.min ? 0 : 1;
+    if (la !== lb) { return la - lb; }
+    return a.nom < b.nom ? -1 : 1;
+  });
+  for (i = 0; i < liste.length; i++) {
+    var p = liste[i], bas = p.qte < p.min;
+    if (bas) { manque.push(p.nom); }
+    var r = el("div", "row" + (bas ? " low" : ""));
+    r.appendChild(el("div", "txt", p.nom + (bas ? " (à racheter)" : "")));
+    var c = el("div", "ctl");
+    var bm = el("button", "alt", "−");
+    bm.setAttribute("data-act", "moins"); bm.setAttribute("data-id", p.id);
+    var q = el("span", "q", String(p.qte));
+    var bp = el("button", "", "+");
+    bp.setAttribute("data-act", "plus"); bp.setAttribute("data-id", p.id);
+    var bs = el("button", "alt", "×");
+    bs.setAttribute("data-act", "suppr"); bs.setAttribute("data-id", p.id);
+    c.appendChild(bm); c.appendChild(q); c.appendChild(bp);
+    c.appendChild(document.createTextNode(" ")); c.appendChild(bs);
+    r.appendChild(c);
+    box.appendChild(r);
+  }
+  if (liste.length === 0) { box.appendChild(el("div", "msg", "Le stock est vide. Ajoute un premier produit.")); }
+  $("alerte").innerHTML = "";
+  $("alerte").appendChild(document.createTextNode(
+    manque.length ? "À racheter : " + manque.join(", ") : "Rien à racheter pour le moment."));
+}
+function ajouterProduit() {
+  var nom = $("sNom").value.replace(/^\s+|\s+$/g, "");
+  var qte = parseInt($("sQte").value, 10), min = parseInt($("sMin").value, 10);
+  if (!nom) { return; }
+  if (isNaN(qte)) { qte = 0; }
+  if (isNaN(min)) { min = 1; }
+  var p = { id: nouvelId(), nom: nom, qte: qte, min: min };
+  stock.push(p);
+  sauver("stock", stock);
+  ecrireStock(p);
+  $("sNom").value = ""; $("sQte").value = "1"; $("sMin").value = "1";
+  afficherStock();
+}
+
+// ---- Clics (une seule écoute pour tout) ----
+function trouverIndex(liste, id) {
+  var i;
+  for (i = 0; i < liste.length; i++) { if (String(liste[i].id) === String(id)) { return i; } }
+  return -1;
+}
+document.addEventListener("click", function (e) {
+  var cible = e.target || e.srcElement;
+  var jour = cible.getAttribute ? cible.getAttribute("data-jour") : null;
+  var act = cible.getAttribute ? cible.getAttribute("data-act") : null;
+  var id = cible.getAttribute ? cible.getAttribute("data-id") : null;
+  var idx;
+  if (jour !== null && jour !== undefined) {
+    jourChoisi = parseInt(jour, 10); afficherTabs(); afficherTaches(); return;
+  }
+  if (!act) { return; }
+  var parent = cible.parentNode.parentNode.parentNode;
+  if (parent === $("taches")) {
+    idx = trouverIndex(taches, id);
+    if (idx < 0) { return; }
+    if (act === "fait") { taches[idx].fait = !taches[idx].fait; ecrireTache(taches[idx]); }
+    if (act === "suppr") { supprimerEnLigne("/frigo/taches/" + taches[idx].id); taches.splice(idx, 1); }
+    sauver("taches", taches); afficherTaches();
+  } else if (parent === $("stock")) {
+    idx = trouverIndex(stock, id);
+    if (idx < 0) { return; }
+    if (act === "plus") { stock[idx].qte++; ecrireStock(stock[idx]); }
+    if (act === "moins" && stock[idx].qte > 0) { stock[idx].qte--; ecrireStock(stock[idx]); }
+    if (act === "suppr") { supprimerEnLigne("/frigo/stock/" + stock[idx].id); stock.splice(idx, 1); }
+    sauver("stock", stock); afficherStock();
+  }
+}, false);
+$("tacheBtn").onclick = ajouterTache;
+$("sBtn").onclick = ajouterProduit;
+
+// ---- Démarrage ----
+majHorloge(); setInterval(majHorloge, 30000);
+chargerMeteo(); setInterval(chargerMeteo, 30 * 60 * 1000);
+afficherTabs(); afficherTaches(); afficherStock();
+synchroniser(); setInterval(synchroniser, 5000);
+</script>
+</body>
+</html>
