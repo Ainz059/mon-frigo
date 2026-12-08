@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mon Frigo - Administration</title>
+<style>
+:root{--bg:#16221e;--card:#1f322c;--line:#2c463e;--txt:#edefe6;--mute:#b9c4b8;--mint:#7fd1c0;--tom:#e8573f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Arial,Helvetica,sans-serif;font-size:16px}
+.wrap{max-width:640px;margin:0 auto;padding:20px 14px}
+h1,h2{font-family:Georgia,serif;font-weight:normal;margin:0}
+h1{color:var(--mint);font-size:28px;margin-bottom:4px}
+h2{color:var(--mint);font-size:19px;margin-bottom:10px}
+.card{background:var(--card);border-radius:8px;padding:14px;margin:14px 0}
+button{font-size:16px;border:0;border-radius:6px;padding:9px 12px;background:var(--mint);color:var(--bg);cursor:pointer}
+button.alt{background:var(--line);color:var(--txt)}button.dan{background:var(--tom);color:#fff}
+input{font-size:16px;padding:10px;border:0;border-radius:6px;background:var(--txt);color:var(--bg);width:100%;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.row .nom{flex:1;min-width:100px;font-size:18px}
+.mute{color:var(--mute);font-size:14px}.err{color:var(--tom);min-height:20px;margin-top:6px}.ok{color:var(--mint)}
+.duo{display:flex;gap:8px}.duo input{flex:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Mon Frigo · Administration</h1>
+  <div class="mute">Page réservée à la gestion des profils. Ouvre-la depuis ton PC.</div>
+
+  <div id="porte" class="card"></div>
+
+  <div id="admin" style="display:none">
+    <div class="card">
+      <h2>Ajouter un profil</h2>
+      <div class="duo">
+        <input id="nNom" type="text" placeholder="Prénom (ex : Thibaut)">
+        <input id="nPin" type="text" inputmode="numeric" maxlength="4" placeholder="PIN à 4 chiffres">
+      </div>
+      <button id="nBtn">Ajouter</button>
+      <div id="nMsg" class="err"></div>
+    </div>
+    <div class="card">
+      <h2>Profils</h2>
+      <div id="liste"></div>
+    </div>
+    <div class="card">
+      <h2>Code administrateur</h2>
+      <button class="alt" id="chgAdmin">Changer le code administrateur</button>
+    </div>
+  </div>
+</div>
+
+<script src="profil.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function demarrer() {
+  const porte = $("porte");
+  let h;
+  try { h = await Profil.db("GET", "/profils/admin/h"); }
+  catch (e) { porte.textContent = "Connexion impossible. Vérifie les règles Firebase et le Wi-Fi."; return; }
+  porte.innerHTML = "";
+  const titre = document.createElement("h2");
+  const champ = document.createElement("input"); champ.type = "password"; champ.autocomplete = "off";
+  const btn = document.createElement("button");
+  const err = document.createElement("div"); err.className = "err";
+  if (!h) {
+    titre.textContent = "Crée ton code administrateur";
+    champ.placeholder = "Code (6 caractères minimum)"; btn.textContent = "Créer le code";
+    btn.onclick = async function () {
+      if (champ.value.length < 6) { err.textContent = "6 caractères minimum."; return; }
+      try { await Profil.db("PUT", "/profils/admin", { h: await Profil.hash("admin", champ.value) }); ouvrir(); }
+      catch (e) { err.textContent = "Enregistrement impossible."; }
+    };
+  } else {
+    titre.textContent = "Code administrateur"; champ.placeholder = "Ton code"; btn.textContent = "Entrer";
+    btn.onclick = async function () {
+      if (await Profil.hash("admin", champ.value) === h) { ouvrir(); } else { err.textContent = "Code incorrect."; }
+    };
+  }
+  champ.onkeydown = function (e) { if (e.key === "Enter") { btn.click(); } };
+  [titre, champ, btn, err].forEach(function (x) { porte.appendChild(x); });
+}
+function ouvrir() { $("porte").style.display = "none"; $("admin").style.display = "block"; afficher(); }
+
+function pinValide(p) { return /^\d{4}$/.test(p); }
+
+async function afficher() {
+  const zone = $("liste"); zone.innerHTML = "";
+  let ps = [];
+  try { ps = await Profil.liste(); } catch (e) { zone.textContent = "Hors ligne."; return; }
+  if (!ps.length) { zone.innerHTML = '<div class="mute">Aucun profil. Ajoute le premier ci-dessus.</div>'; return; }
+  ps.forEach(function (p) {
+    const r = document.createElement("div"); r.className = "row";
+    r.appendChild(Profil.avatarEl(p, 44));
+    const n = document.createElement("div"); n.className = "nom"; n.textContent = p.nom; r.appendChild(n);
+    function bt(txt, cls, fn) { const b = document.createElement("button"); b.textContent = txt; if (cls) { b.className = cls; } b.onclick = fn; r.appendChild(b); }
+    bt("Changer le PIN", "alt", async function () {
+      const v = prompt("Nouveau code PIN à 4 chiffres pour " + p.nom + " :");
+      if (v === null) { return; }
+      if (!pinValide(v)) { alert("Le PIN doit contenir exactement 4 chiffres."); return; }
+      await Profil.db("PUT", "/profils/liste/" + p.id + "/h", await Profil.hash(p.id, v)); alert("PIN modifié.");
+    });
+    if (p.avatar) { bt("Retirer la photo", "alt", async function () { await Profil.db("DELETE", "/profils/liste/" + p.id + "/avatar"); afficher(); }); }
+    bt("Supprimer", "dan", async function () {
+      if (confirm("Supprimer le profil " + p.nom + " ?")) { await Profil.db("DELETE", "/profils/liste/" + p.id); afficher(); }
+    });
+    zone.appendChild(r);
+  });
+}
+
+$("nBtn").onclick = async function () {
+  const nom = $("nNom").value.trim(), pin = $("nPin").value.trim(), m = $("nMsg");
+  m.className = "err";
+  if (!nom) { m.textContent = "Écris un prénom."; return; }
+  if (!pinValide(pin)) { m.textContent = "Le PIN doit contenir exactement 4 chiffres."; return; }
+  const id = "p" + Date.now() + Math.floor(Math.random() * 100);
+  try {
+    await Profil.db("PUT", "/profils/liste/" + id, { nom: nom, h: await Profil.hash(id, pin) });
+    $("nNom").value = ""; $("nPin").value = ""; m.className = "ok"; m.textContent = nom + " ajouté."; afficher();
+  } catch (e) { m.textContent = "Enregistrement impossible. Vérifie les règles Firebase."; }
+};
+$("chgAdmin").onclick = async function () {
+  const v = prompt("Nouveau code administrateur (6 caractères minimum) :");
+  if (v === null) { return; }
+  if (v.length < 6) { alert("6 caractères minimum."); return; }
+  await Profil.db("PUT", "/profils/admin", { h: await Profil.hash("admin", v) }); alert("Code modifié.");
+};
+demarrer();
+</script>
+</body>
+</html>

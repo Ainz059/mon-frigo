@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16221e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon Frigo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Mon Frigo - Scan</title>
 <style>
 :root{--bg:#16221e;--card:#1f322c;--line:#2c463e;--txt:#edefe6;--mute:#b9c4b8;--mint:#7fd1c0;--tom:#e8573f}
@@ -34,6 +42,13 @@ li span.q{color:var(--tom);font-weight:bold}
 </head>
 <body>
 <h1>Mon Frigo · Scan</h1>
+<div style="margin-bottom:12px"><a href="courses.html" style="color:var(--mint)">Liste de courses et promos →</a></div>
+<div class="card" id="installCarte" style="display:none">
+  <h2>Installer l'application</h2>
+  <div class="mute" style="margin-bottom:10px">Ajoute Mon Frigo à l'écran d'accueil pour l'ouvrir comme une application.</div>
+  <button id="installBtn" style="width:100%">Installer Mon Frigo</button>
+  <div id="installAide" class="mute" style="display:none;margin-top:10px;line-height:1.5"></div>
+</div>
 
 <div class="modes">
   <button id="modeAjout" class="on">J'ajoute (+1)</button>
@@ -75,6 +90,7 @@ li span.q{color:var(--tom);font-weight:bold}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="profil.js"></script>
 <script>
 const DB = "https://mon-frigo-e5fa5-default-rtdb.europe-west1.firebasedatabase.app";
 const $ = (id) => document.getElementById(id);
@@ -201,6 +217,28 @@ $("camBtn").onclick = async function () {
 };
 
 chargerStock(); setInterval(chargerStock, 15000);
+// ---- Installation comme application ----
+let invite = null;
+const dejaInstallee = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const estIPhone = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+if (!dejaInstallee) { $("installCarte").style.display = "block"; }
+window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); invite = e; });
+window.addEventListener("appinstalled", function () { invite = null; $("installCarte").style.display = "none"; });
+$("installBtn").onclick = async function () {
+  const aide = $("installAide");
+  if (invite) {
+    invite.prompt();
+    try { const choix = await invite.userChoice; if (choix.outcome === "accepted") { $("installCarte").style.display = "none"; } } catch (e) {}
+    invite = null;
+    return;
+  }
+  aide.style.display = "block";
+  aide.textContent = estIPhone
+    ? "Sur iPhone : ouvre cette page dans Safari, appuie sur le bouton Partager (carré avec une flèche), puis sur « Sur l'écran d'accueil »."
+    : "Sur Android : ouvre cette page dans Chrome, appuie sur les trois points en haut à droite, puis sur « Installer l'application » (ou « Ajouter à l'écran d'accueil »).";
+};
+Profil.init();
+if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
 </script>
 </body>
 </html>
