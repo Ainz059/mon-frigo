@@ -38,7 +38,7 @@
       "#nvBadge{position:absolute;top:2px;left:55%;min-width:18px;height:18px;border-radius:9px;background:#e8573f;color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px;display:none}" +
       "#nvVoile{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .25s}" +
       "#nvVoile.on{opacity:1;pointer-events:auto}" +
-      "#nvFeuille{position:fixed;left:0;right:0;bottom:0;z-index:700;height:74vh;background:#16221e;color:#edefe6;border-radius:18px 18px 0 0;border-top:2px solid #7fd1c0;transform:translateY(102%);transition:transform .3s ease;display:flex;flex-direction:column;font-family:Arial,Helvetica,sans-serif}" +
+      "#nvFeuille{position:fixed;left:0;right:0;bottom:0;z-index:700;height:74%;background:#16221e;color:#edefe6;border-radius:18px 18px 0 0;border-top:2px solid #7fd1c0;transform:translateY(102%);transition:transform .3s ease;display:flex;flex-direction:column;font-family:Arial,Helvetica,sans-serif}" +
       "#nvFeuille.on{transform:none}" +
       ".nvPoignee{width:44px;height:5px;border-radius:3px;background:#2c463e;margin:8px auto 4px}" +
       ".nvTete{display:flex;align-items:center;gap:8px;padding:4px 14px 8px}.nvTete b{flex:1;font-family:Georgia,serif;font-weight:normal;font-size:21px;color:#7fd1c0}" +

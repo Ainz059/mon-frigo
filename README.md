@@ -10,6 +10,7 @@ synchronisés entre la tablette et les téléphones grâce à Firebase Realtime 
 - `profil.js` : écran « Qui es-tu ? », code PIN, photo de profil (partagé par les pages téléphone).
 - `frigo.html` : « Dans mon frigo », stock complet avec quantités et seuils.
 - `notifier.html` : envoyer une tâche ou un événement à tous ou à des profils.
+- `mobile.js` : corrige l'affichage quand Chrome est resté en « Version pour ordinateur » sur un téléphone.
 - `nav.js` : barre du bas et volet « Cette semaine » des téléphones.
 - `push.js` : notifications push (OneSignal) ; renseigner l'App ID en haut du fichier.
 - `sw.js` : service worker (installation, cache, notifications).
