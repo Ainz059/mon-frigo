@@ -1,0 +1,31 @@
+# Mon Frigo
+
+Tableau de bord de cuisine : météo de la semaine, tâches par jour et stock du frigo,
+synchronisés entre la tablette et les téléphones grâce à Firebase Realtime Database.
+
+## Fichiers
+- `index.html` : page affichée sur la tablette (météo, tâches, stock avec + et −).
+- `telephone.html` : page de scan des codes-barres pour les téléphones.
+- `admin.html` : gestion des profils et des codes PIN (à ouvrir depuis le PC).
+- `profil.js` : écran « Qui es-tu ? », code PIN, photo de profil (partagé par les pages téléphone).
+- `frigo.html` : « Dans mon frigo », stock complet avec quantités et seuils.
+- `notifier.html` : envoyer une tâche ou un événement à tous ou à des profils.
+- `nav.js` : barre du bas et volet « Cette semaine » des téléphones.
+- `push.js` : notifications push (OneSignal) ; renseigner l'App ID en haut du fichier.
+- `sw.js` : service worker (installation, cache, notifications).
+- `envoyer-notifications.gs` : script Google Apps Script d'envoi des notifications (à coller sur script.google.com, pas à envoyer sur GitHub).
+- `sync-agenda-google.gs` : script Google Apps Script (à coller sur script.google.com, pas à envoyer sur GitHub).
+- `courses.html` : liste de courses partagée et promos de la semaine.
+
+## Réglages
+Dans `index.html`, en haut du script, le bloc `CONFIG` contient :
+- la latitude et la longitude pour la météo ;
+- l'adresse de la base Firebase.
+
+## Important
+Ce dépôt est public : n'y écris jamais de mot de passe ni d'information personnelle.
+La base ne contient que des noms de produits, des quantités et des tâches.
+
+## Mettre à jour le site
+Modifier le fichier, puis l'envoyer sur GitHub (commit + push).
+Le site est mis à jour sur GitHub Pages au bout de quelques minutes.

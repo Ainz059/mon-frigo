@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16221e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon Frigo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Mon Frigo - Envoyer une notification</title>
+<style>
+:root{--bg:#16221e;--card:#1f322c;--line:#2c463e;--txt:#edefe6;--mute:#b9c4b8;--mint:#7fd1c0;--tom:#e8573f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Arial,Helvetica,sans-serif;font-size:16px}
+body{padding:max(12px,env(safe-area-inset-top)) 12px 16px}
+h1,h2{font-family:Georgia,serif;font-weight:normal;margin:0}
+h1{font-size:26px;color:var(--mint);margin-bottom:10px}
+.lbl{font-size:13px;color:var(--mute);margin:14px 0 6px}
+.card{background:var(--card);border-radius:8px;padding:12px}
+input[type=text],input[type=date],input[type=time]{width:100%;font-size:17px;padding:11px;border:0;border-radius:6px;background:var(--txt);color:var(--bg)}
+.duo{display:flex;gap:8px}.duo>*{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:none;color:var(--txt);border-radius:22px;padding:9px 14px;font-size:15px;display:flex;align-items:center;gap:8px}
+.chip.on{border-color:var(--mint);background:#26443b;color:var(--mint)}
+.type{display:flex;gap:8px}.type button{flex:1;padding:13px;border:0;border-radius:8px;font-size:17px;background:var(--line);color:var(--txt)}
+.type button.on{background:var(--mint);color:var(--bg)}
+.urg{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:16px}.urg input{width:22px;height:22px}
+.go{width:100%;margin-top:18px;border:0;border-radius:8px;padding:15px;font-size:18px;background:var(--mint);color:var(--bg)}
+#msg{margin-top:12px;padding:12px;border-radius:6px;display:none;background:var(--line)}
+#msg.ok{display:block;border-left:5px solid var(--mint)}#msg.err{display:block;border-left:5px solid var(--tom)}
+</style>
+</head>
+<body>
+<h1>Envoyer une notification</h1>
+
+<div class="card">
+  <div class="type">
+    <button id="tTache" class="on">Tâche</button>
+    <button id="tEvt">Événement</button>
+  </div>
+
+  <div class="lbl">Choisis un modèle ou écris le tien</div>
+  <div class="chips" id="modeles"></div>
+  <input id="texte" type="text" placeholder="Ex : Faire à manger" style="margin-top:10px">
+
+  <div class="lbl">Quand ?</div>
+  <div class="duo">
+    <input id="date" type="date">
+    <input id="heure" type="time">
+  </div>
+
+  <div class="lbl">Pour qui ?</div>
+  <div class="chips" id="destinataires"></div>
+
+  <label class="urg"><input type="checkbox" id="urgent"> Urgent (triangle rouge sur la tablette)</label>
+
+  <button class="go" id="envoyer">Envoyer</button>
+  <div id="msg"></div>
+</div>
+
+<script src="profil.js"></script>
+<script src="nav.js"></script>
+<script src="push.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const MODELES = {
+  tache: ["Faire à manger", "Sortir les poubelles"],
+  evenement: ["Anniversaire", "Rendez-vous", "Repas de famille"]
+};
+let type = "tache", profils = [], choix = new Set();
+
+function dessinerModeles() {
+  const z = $("modeles"); z.innerHTML = "";
+  MODELES[type].forEach(function (m) {
+    const b = document.createElement("button"); b.className = "chip" + ($("texte").value === m ? " on" : ""); b.textContent = m;
+    b.onclick = function () { $("texte").value = m; dessinerModeles(); };
+    z.appendChild(b);
+  });
+}
+function dessinerDest() {
+  const z = $("destinataires"); z.innerHTML = "";
+  const tous = document.createElement("button"); tous.className = "chip" + (choix.size === 0 ? " on" : ""); tous.textContent = "Tous";
+  tous.onclick = function () { choix.clear(); dessinerDest(); };
+  z.appendChild(tous);
+  profils.forEach(function (p) {
+    const b = document.createElement("button"); b.className = "chip" + (choix.has(p.id) ? " on" : "");
+    b.appendChild(Profil.avatarEl(p, 26)); b.appendChild(document.createTextNode(p.nom));
+    b.onclick = function () { if (choix.has(p.id)) { choix.delete(p.id); } else { choix.add(p.id); } dessinerDest(); };
+    z.appendChild(b);
+  });
+}
+function setType(t) {
+  type = t;
+  $("tTache").className = t === "tache" ? "on" : ""; $("tEvt").className = t === "evenement" ? "on" : "";
+  $("texte").placeholder = t === "tache" ? "Ex : Faire à manger" : "Ex : Anniversaire de Gaby";
+  dessinerModeles();
+}
+function message(t, c) { const m = $("msg"); m.textContent = t; m.className = c; }
+
+$("tTache").onclick = function () { setType("tache"); };
+$("tEvt").onclick = function () { setType("evenement"); };
+$("texte").oninput = dessinerModeles;
+
+$("envoyer").onclick = async function () {
+  const texte = $("texte").value.trim(), date = $("date").value;
+  if (!texte) { message("Écris ou choisis un message.", "err"); return; }
+  if (!date) { message("Choisis une date.", "err"); return; }
+  const me = Profil.courant();
+  const dest = profils.filter(function (p) { return choix.has(p.id); });
+  const pour = {}, noms = dest.map(function (p) { pour[p.id] = true; return p.nom; });
+  if (!dest.length) { pour.tous = true; }
+  const id = "i" + Date.now() + Math.floor(Math.random() * 1000);
+  const item = { type: type, texte: texte, date: date, heure: $("heure").value || "", pour: pour,
+    pourNoms: dest.length ? noms.join(", ") : "Tous", de: me ? me.id : "", deNom: me ? me.nom : "?",
+    statut: "ouverte", urgent: $("urgent").checked, cree: Date.now() };
+  try {
+    await Profil.db("PUT", "/frigo/agenda/" + id, item);
+    message("Envoyé à " + item.pourNoms + ".", "ok");
+    $("texte").value = ""; $("heure").value = ""; $("urgent").checked = false; choix.clear();
+    dessinerModeles(); dessinerDest(); Nav.charger();
+  } catch (e) { message("Envoi impossible : vérifie la connexion.", "err"); }
+};
+
+$("date").value = Nav.dateTexte(new Date());
+Profil.init();
+Profil.liste().then(function (ps) { profils = ps; dessinerDest(); }).catch(function () { dessinerDest(); });
+setType("tache"); dessinerDest();
+if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
+</script>
+</body>
+</html>

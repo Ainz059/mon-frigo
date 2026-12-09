@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16221e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon Frigo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Mon Frigo - Courses</title>
+<style>
+:root{--bg:#16221e;--card:#1f322c;--line:#2c463e;--txt:#edefe6;--mute:#b9c4b8;--mint:#7fd1c0;--tom:#e8573f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Arial,Helvetica,sans-serif;font-size:16px}
+body{padding:max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))}
+h1,h2{font-family:Georgia,serif;font-weight:normal;margin:0}
+h1{font-size:26px;color:var(--mint);margin-bottom:6px}
+h2{font-size:18px;color:var(--mint);margin-bottom:8px}
+a{color:var(--mint)}
+.card{background:var(--card);border-radius:8px;padding:12px;margin-bottom:12px}
+button{font-size:16px;border:0;border-radius:6px;padding:10px 12px;background:var(--mint);color:var(--bg)}
+button.alt{background:var(--line);color:var(--txt)}
+input,textarea{width:100%;font-size:16px;padding:10px;border:0;border-radius:6px;background:var(--txt);color:var(--bg);margin-bottom:8px}
+textarea{min-height:110px;font-family:monospace;font-size:13px}
+.row{display:flex;gap:8px}.row>input{flex:1;margin:0}
+ul{list-style:none;margin:0;padding:0}
+li{padding:9px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+li .t{flex:1}li.fait .t{text-decoration:line-through;color:var(--mute)}
+.mute{color:var(--mute);font-size:14px}.q{color:var(--tom);font-weight:bold}
+.star{color:#f2c14e}
+.liens{display:flex;gap:8px;flex-wrap:wrap}.liens a{flex:1;text-align:center;background:var(--line);border-radius:6px;padding:11px;text-decoration:none;color:var(--txt)}
+#msg{display:none;padding:10px;border-radius:6px;margin-bottom:12px;background:var(--line);border-left:5px solid var(--mint)}
+</style>
+</head>
+<body>
+<h1>Mon Frigo · Courses</h1>
+<div style="margin-bottom:12px"><a href="telephone.html">← Retour au scan</a></div>
+<div id="msg"></div>
+
+<div class="card">
+  <h2>Voir les promos en ligne</h2>
+  <div class="liens" id="liens"></div>
+</div>
+
+<div class="card">
+  <h2>Liste de courses</h2>
+  <div class="mute" style="margin-bottom:4px">Manquants (automatique, d'après tes seuils)</div>
+  <ul id="auto"></ul>
+  <div class="mute" style="margin:12px 0 4px">Ajoutés à la main</div>
+  <ul id="manuel"></ul>
+  <div class="row" style="margin-top:10px">
+    <input id="nouvel" type="text" placeholder="Ajouter un article">
+    <button id="ajout">Ajouter</button>
+  </div>
+  <button class="alt" id="vider" style="margin-top:10px">Retirer les articles cochés</button>
+</div>
+
+<div class="card">
+  <h2>Promos de la semaine</h2>
+  <ul id="promos"></ul>
+</div>
+
+<div class="card">
+  <h2>Importer des promos</h2>
+  <div class="mute" style="margin-bottom:8px">Colle ici le texte fourni par Claude après l'envoi d'une capture du prospectus. Il remplace les promos actuelles.</div>
+  <textarea id="import" placeholder='[{"produit":"Lait demi-écrémé 1 L","prix":"0,95 €","enseigne":"Lidl","fin":"2026-12-13"}]'></textarea>
+  <button id="impBtn">Importer</button>
+</div>
+
+<script src="profil.js"></script>
+<script src="nav.js"></script>
+<script src="push.js"></script>
+<script>
+const DB = "https://mon-frigo-e5fa5-default-rtdb.europe-west1.firebasedatabase.app";
+// Pages de promos (à compléter pour Leclerc : colle ici l'adresse de la page de ton magasin)
+const LIENS = [
+  { nom: "Promos Lidl", url: "https://www.tiendeo.fr/saint-amand-les-eaux/lidl" },
+  { nom: "Promos Leclerc", url: "" }
+];
+const $ = (id) => document.getElementById(id);
+let stock = {}, courses = {}, promos = [];
+
+async function db(methode, chemin, corps) {
+  const r = await fetch(DB + chemin + ".json", { method: methode, body: corps === undefined ? undefined : JSON.stringify(corps) });
+  if (!r.ok) { throw new Error("HTTP " + r.status); }
+  return r.json();
+}
+function message(t) { const m = $("msg"); m.textContent = t; m.style.display = "block"; setTimeout(function () { m.style.display = "none"; }, 4000); }
+function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+function aujourdhui() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function listePromos(p) {
+  if (!p || !p.offres) { return []; }
+  const auj = aujourdhui();
+  return Object.keys(p.offres).map(function (k) { return p.offres[k]; })
+    .filter(function (x) { return x && x.produit && (!x.fin || x.fin >= auj); });
+}
+function manquants() {
+  return Object.keys(stock).map(function (k) { return stock[k]; })
+    .filter(function (p) { return p.qte < p.min; }).sort(function (a, b) { return a.nom < b.nom ? -1 : 1; });
+}
+function utile(promo) {
+  return manquants().some(function (p) { return p.nom.length >= 3 && norm(promo.produit).indexOf(norm(p.nom)) >= 0; });
+}
+function li(classe) { const e = document.createElement("li"); if (classe) { e.className = classe; } return e; }
+function span(cls, txt) { const s = document.createElement("span"); s.className = cls; s.textContent = txt; return s; }
+function bouton(txt, cls, fn) { const b = document.createElement("button"); b.textContent = txt; if (cls) { b.className = cls; } b.onclick = fn; return b; }
+
+function afficher() {
+  const liens = $("liens"); liens.innerHTML = "";
+  LIENS.forEach(function (l) {
+    if (!l.url) { return; }
+    const a = document.createElement("a"); a.href = l.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = l.nom; liens.appendChild(a);
+  });
+  if (!liens.firstChild) { liens.textContent = "Aucun lien configuré."; }
+
+  const auto = $("auto"); auto.innerHTML = "";
+  const m = manquants();
+  if (!m.length) { const e = li(); e.appendChild(span("mute", "Rien ne manque.")); auto.appendChild(e); }
+  m.forEach(function (p) {
+    const e = li(); e.appendChild(span("t", p.nom)); e.appendChild(span("q", "× " + Math.max(1, p.min - p.qte))); auto.appendChild(e);
+  });
+
+  const man = $("manuel"); man.innerHTML = "";
+  const ids = Object.keys(courses);
+  if (!ids.length) { const e = li(); e.appendChild(span("mute", "Aucun article ajouté.")); man.appendChild(e); }
+  ids.forEach(function (id) {
+    const c = courses[id]; if (!c) { return; }
+    const e = li(c.fait ? "fait" : "");
+    e.appendChild(span("t", c.texte));
+    e.appendChild(bouton(c.fait ? "Rouvrir" : "Pris", "alt", async function () {
+      try { await db("PUT", "/frigo/courses/" + id + "/fait", !c.fait); charger(); } catch (x) { message("Hors ligne."); }
+    }));
+    e.appendChild(bouton("×", "alt", async function () {
+      try { await db("DELETE", "/frigo/courses/" + id); charger(); } catch (x) { message("Hors ligne."); }
+    }));
+    man.appendChild(e);
+  });
+
+  const pr = $("promos"); pr.innerHTML = "";
+  if (!promos.length) { const e = li(); e.appendChild(span("mute", "Aucune promo en cours. Importe-en ci-dessous.")); pr.appendChild(e); }
+  promos.slice().sort(function (a, b) { return (utile(b) ? 1 : 0) - (utile(a) ? 1 : 0); }).forEach(function (p) {
+    const e = li();
+    const t = document.createElement("span"); t.className = "t";
+    if (utile(p)) { const s = span("star", "★ "); t.appendChild(s); }
+    t.appendChild(document.createTextNode(p.produit));
+    const d = document.createElement("div"); d.className = "mute";
+    d.textContent = [p.prix, p.enseigne, p.fin ? "jusqu'au " + p.fin : ""].filter(Boolean).join(" · ");
+    t.appendChild(d);
+    e.appendChild(t);
+    e.appendChild(bouton("+ Liste", "", async function () {
+      const id = "i" + Date.now() + Math.floor(Math.random() * 1000);
+      const texte = p.produit + (p.prix ? " (" + p.prix + (p.enseigne ? ", " + p.enseigne : "") + ")" : "");
+      try { await db("PUT", "/frigo/courses/" + id, { texte: texte, fait: false }); message("Ajouté à la liste."); charger(); } catch (x) { message("Hors ligne."); }
+    }));
+    pr.appendChild(e);
+  });
+}
+
+async function charger() {
+  try {
+    const d = (await db("GET", "/frigo")) || {};
+    stock = d.stock || {}; courses = d.courses || {}; promos = listePromos(d.promos);
+    afficher();
+  } catch (e) { message("Hors ligne : données non à jour."); }
+}
+
+$("ajout").onclick = async function () {
+  const t = $("nouvel").value.trim(); if (!t) { return; }
+  const id = "i" + Date.now() + Math.floor(Math.random() * 1000);
+  try { await db("PUT", "/frigo/courses/" + id, { texte: t, fait: false }); $("nouvel").value = ""; charger(); } catch (e) { message("Hors ligne."); }
+};
+$("vider").onclick = async function () {
+  try {
+    await Promise.all(Object.keys(courses).filter(function (k) { return courses[k] && courses[k].fait; })
+      .map(function (k) { return db("DELETE", "/frigo/courses/" + k); }));
+    charger();
+  } catch (e) { message("Hors ligne."); }
+};
+$("impBtn").onclick = async function () {
+  let arr;
+  try {
+    arr = JSON.parse($("import").value);
+    if (!Array.isArray(arr) && arr && arr.offres) { arr = arr.offres; }
+    if (!Array.isArray(arr)) { throw new Error("format"); }
+  } catch (e) { message("Texte non reconnu : colle exactement le texte fourni par Claude."); return; }
+  const offres = arr.filter(function (x) { return x && x.produit; }).map(function (x) {
+    return { produit: String(x.produit), prix: String(x.prix || ""), enseigne: String(x.enseigne || ""), fin: String(x.fin || "") };
+  });
+  try {
+    await db("PUT", "/frigo/promos", { maj: aujourdhui(), offres: offres });
+    $("import").value = ""; message(offres.length + " promos importées."); charger();
+  } catch (e) { message("Import impossible : hors ligne."); }
+};
+
+charger(); setInterval(charger, 15000);
+Profil.init();
+if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
+</script>
+</body>
+</html>

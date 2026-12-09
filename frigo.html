@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16221e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon Frigo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Mon Frigo - Dans mon frigo</title>
+<style>
+:root{--bg:#16221e;--card:#1f322c;--line:#2c463e;--txt:#edefe6;--mute:#b9c4b8;--mint:#7fd1c0;--tom:#e8573f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Arial,Helvetica,sans-serif;font-size:16px}
+body{padding:max(12px,env(safe-area-inset-top)) 12px 16px}
+h1,h2{font-family:Georgia,serif;font-weight:normal;margin:0}
+h1{font-size:26px;color:var(--mint);margin-bottom:10px}
+h2{font-size:18px;margin:16px 0 4px;color:var(--mint)}h2.buy{color:var(--tom)}
+input{width:100%;font-size:17px;padding:11px;border:0;border-radius:6px;background:var(--txt);color:var(--bg)}
+.card{background:var(--card);border-radius:8px;padding:4px 12px;margin-top:6px}
+.row{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.nom{flex:1;font-size:17px}.nom small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.low .nom{color:var(--tom)}
+.qte{min-width:30px;text-align:center;font-size:21px}.low .qte{color:var(--tom);font-weight:bold}
+button{border:0;border-radius:8px;width:46px;height:44px;font-size:22px;background:var(--mint);color:var(--bg)}
+button.alt{background:var(--line);color:var(--txt)}
+.mute{color:var(--mute);font-size:14px;padding:10px 0}
+#msg{font-size:13px;color:var(--tom);min-height:18px;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>Dans mon frigo</h1>
+<input id="cherche" type="search" placeholder="Chercher un produit">
+<div id="msg"></div>
+<div id="liste"><div class="mute">Chargement…</div></div>
+
+<script src="profil.js"></script>
+<script src="nav.js"></script>
+<script src="push.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let stock = {}, occupe = 0;
+
+async function charger() {
+  if (occupe) { return; }
+  try { stock = (await Profil.db("GET", "/frigo/stock")) || {}; $("msg").textContent = ""; }
+  catch (e) { $("msg").textContent = "Hors ligne : données peut-être non à jour."; }
+  dessiner();
+}
+function ligne(id, p, bas) {
+  const r = document.createElement("div"); r.className = "row" + (bas ? " low" : "");
+  const n = document.createElement("div"); n.className = "nom"; n.textContent = p.nom;
+  const s = document.createElement("small");
+  s.textContent = "Seuil : " + p.min + " (toucher pour changer)";
+  s.onclick = async function () {
+    const v = prompt("Nouveau seuil pour " + p.nom + " :", p.min);
+    if (v === null) { return; }
+    const m = parseInt(v, 10); if (isNaN(m) || m < 0) { return; }
+    p.min = m; dessiner();
+    try { await Profil.db("PUT", "/frigo/stock/" + id + "/min", m); } catch (e) { $("msg").textContent = "Hors ligne."; }
+  };
+  n.appendChild(s); r.appendChild(n);
+  function bouton(txt, alt, delta) {
+    const b = document.createElement("button"); b.textContent = txt; if (alt) { b.className = "alt"; }
+    b.onclick = async function () {
+      const q = Math.max(0, p.qte + delta); if (q === p.qte) { return; }
+      p.qte = q; occupe++; dessiner();
+      try { await Profil.db("PUT", "/frigo/stock/" + id + "/qte", q); } catch (e) { $("msg").textContent = "Hors ligne."; }
+      occupe--;
+    };
+    return b;
+  }
+  const q = document.createElement("div"); q.className = "qte"; q.textContent = p.qte;
+  r.appendChild(bouton("−", true, -1)); r.appendChild(q); r.appendChild(bouton("+", false, 1));
+  return r;
+}
+function dessiner() {
+  const zone = $("liste"), filtre = $("cherche").value.trim().toLowerCase();
+  zone.innerHTML = "";
+  const tous = Object.keys(stock).filter(function (k) { return stock[k] && stock[k].nom; })
+    .filter(function (k) { return !filtre || stock[k].nom.toLowerCase().indexOf(filtre) >= 0; })
+    .sort(function (a, b) { return stock[a].nom < stock[b].nom ? -1 : 1; });
+  const bas = tous.filter(function (k) { return stock[k].qte < stock[k].min; });
+  const ok = tous.filter(function (k) { return stock[k].qte >= stock[k].min; });
+  function section(titre, ids, estBas) {
+    if (!ids.length) { return; }
+    const h = document.createElement("h2"); h.className = estBas ? "buy" : ""; h.textContent = titre + " (" + ids.length + ")"; zone.appendChild(h);
+    const c = document.createElement("div"); c.className = "card";
+    ids.forEach(function (k) { c.appendChild(ligne(k, stock[k], estBas)); }); zone.appendChild(c);
+  }
+  section("À acheter", bas, true);
+  section("Stock disponible", ok, false);
+  if (!tous.length) { zone.innerHTML = '<div class="mute">' + (filtre ? "Aucun produit trouvé." : "Le stock est vide. Ajoute des produits avec le scan.") + "</div>"; }
+}
+$("cherche").oninput = dessiner;
+Profil.init(); charger(); setInterval(charger, 10000);
+if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
+</script>
+</body>
+</html>
