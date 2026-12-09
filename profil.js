@@ -206,5 +206,22 @@
     }).catch(function () { courant = { id: id, nom: nom || "Moi" }; majBarre(); });
   }
 
-  window.Profil = { init: init, db: db, hash: hash, avatarEl: avatarEl, liste: chargerListe, courant: function () { return courant; } };
+  // ---- Raccourcis vers d'autres applications ----
+  function httpOk(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : ""; }
+  function lienRaccourci(r) {
+    var ua = navigator.userAgent;
+    var android = /android/i.test(ua);
+    var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var paquet = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(r.paquet || "") ? r.paquet : "";
+    var store = paquet ? "https://play.google.com/store/apps/details?id=" + paquet : "";
+    var web = httpOk(r.web), lienIos = httpOk(r.ios);
+    if (android && paquet) {
+      if (r.direct) { return "intent://#Intent;package=" + paquet + ";S.browser_fallback_url=" + encodeURIComponent(store) + ";end"; }
+      return store;
+    }
+    if (ios && lienIos) { return lienIos; }
+    return web || lienIos || store;
+  }
+
+  window.Profil = { init: init, db: db, hash: hash, avatarEl: avatarEl, liste: chargerListe, courant: function () { return courant; }, lienRaccourci: lienRaccourci };
 })();

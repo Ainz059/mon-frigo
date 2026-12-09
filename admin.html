@@ -45,6 +45,26 @@ input{font-size:16px;padding:10px;border:0;border-radius:6px;background:var(--tx
       <div id="liste"></div>
     </div>
     <div class="card">
+      <h2>Raccourcis vers des applications</h2>
+      <div id="racc"></div>
+      <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+        <div class="mute" style="margin-bottom:8px">Ajouter un raccourci</div>
+        <div class="duo">
+          <input id="rIcone" type="text" maxlength="4" placeholder="Icône 🛒" style="flex:0 0 90px">
+          <input id="rNom" type="text" placeholder="Nom (ex : Lidl Plus)">
+        </div>
+        <input id="rAndroid" type="text" placeholder="Android : lien Play Store ou nom de l'appli (com.…)">
+        <input id="rIos" type="text" placeholder="iPhone : lien App Store (https://apps.apple.com/…)">
+        <input id="rWeb" type="text" placeholder="Site web de secours (https://…)">
+        <label class="mute" style="display:flex;gap:8px;align-items:center;margin:4px 0 10px"><input id="rDirect" type="checkbox" checked style="width:auto;margin:0"> Android : essayer d'ouvrir directement l'application</label>
+        <div class="duo">
+          <button id="rAdd">Ajouter le raccourci</button>
+          <button id="rLidl" class="alt">Préremplir Lidl Plus</button>
+        </div>
+        <div id="rMsg" class="err"></div>
+      </div>
+    </div>
+    <div class="card">
       <h2>Code administrateur</h2>
       <button class="alt" id="chgAdmin">Changer le code administrateur</button>
     </div>
@@ -82,7 +102,7 @@ async function demarrer() {
   champ.onkeydown = function (e) { if (e.key === "Enter") { btn.click(); } };
   [titre, champ, btn, err].forEach(function (x) { porte.appendChild(x); });
 }
-function ouvrir() { $("porte").style.display = "none"; $("admin").style.display = "block"; afficher(); }
+function ouvrir() { $("porte").style.display = "none"; $("admin").style.display = "block"; afficher(); afficherRacc(); }
 
 function pinValide(p) { return /^\d{4}$/.test(p); }
 
@@ -126,6 +146,54 @@ $("chgAdmin").onclick = async function () {
   if (v === null) { return; }
   if (v.length < 6) { alert("6 caractères minimum."); return; }
   await Profil.db("PUT", "/profils/admin", { h: await Profil.hash("admin", v) }); alert("Code modifié.");
+};
+
+// ---- Raccourcis ----
+function extrairePaquet(v) {
+  v = (v || "").trim();
+  const m = v.match(/[?&]id=([A-Za-z0-9._]+)/);
+  const p = m ? m[1] : v;
+  return /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(p) ? p : "";
+}
+async function afficherRacc() {
+  const zone = $("racc"); zone.innerHTML = "";
+  let o = {};
+  try { o = (await Profil.db("GET", "/frigo/raccourcis")) || {}; } catch (e) { zone.textContent = "Hors ligne."; return; }
+  const ids = Object.keys(o);
+  if (!ids.length) { zone.innerHTML = '<div class="mute">Aucun raccourci pour le moment.</div>'; return; }
+  ids.forEach(function (id) {
+    const r = o[id]; if (!r) { return; }
+    const ligne = document.createElement("div"); ligne.className = "row";
+    const n = document.createElement("div"); n.className = "nom"; n.textContent = (r.icone || "📱") + " " + r.nom; ligne.appendChild(n);
+    function bt(txt, cls, fn) { const b = document.createElement("button"); b.textContent = txt; if (cls) { b.className = cls; } b.onclick = fn; ligne.appendChild(b); }
+    bt("Supprimer", "dan", async function () {
+      if (confirm("Supprimer le raccourci " + r.nom + " ?")) { await Profil.db("DELETE", "/frigo/raccourcis/" + id); afficherRacc(); }
+    });
+    zone.appendChild(ligne);
+  });
+}
+$("rLidl").onclick = function () {
+  $("rIcone").value = "🛒"; $("rNom").value = "Lidl Plus";
+  $("rAndroid").value = "https://play.google.com/store/apps/details?id=com.lidl.eci.lidlplus";
+  $("rIos").value = "https://apps.apple.com/fr/app/id1238611143";
+  $("rWeb").value = "https://www.tiendeo.fr/saint-amand-les-eaux/lidl";
+  $("rDirect").checked = true;
+};
+$("rAdd").onclick = async function () {
+  const m = $("rMsg"); m.className = "err";
+  const nom = $("rNom").value.trim();
+  if (!nom) { m.textContent = "Donne un nom au raccourci."; return; }
+  const brut = $("rAndroid").value.trim(), paquet = extrairePaquet(brut);
+  if (brut && !paquet) { m.textContent = "Lien ou nom Android non reconnu (exemple : com.lidl.eci.lidlplus)."; return; }
+  const ios = $("rIos").value.trim(), web = $("rWeb").value.trim();
+  if ((ios && !/^https?:\/\//i.test(ios)) || (web && !/^https?:\/\//i.test(web))) { m.textContent = "Les liens iPhone et web doivent commencer par https://"; return; }
+  if (!paquet && !ios && !web) { m.textContent = "Renseigne au moins un lien."; return; }
+  const id = "r" + Date.now() + Math.floor(Math.random() * 100);
+  try {
+    await Profil.db("PUT", "/frigo/raccourcis/" + id, { nom: nom, icone: $("rIcone").value.trim() || "📱", paquet: paquet, ios: ios, web: web, direct: $("rDirect").checked });
+    ["rIcone", "rNom", "rAndroid", "rIos", "rWeb"].forEach(function (x) { $(x).value = ""; });
+    m.className = "ok"; m.textContent = nom + " ajouté."; afficherRacc();
+  } catch (e) { m.textContent = "Enregistrement impossible."; }
 };
 demarrer();
 </script>

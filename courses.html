@@ -41,6 +41,11 @@ li .t{flex:1}li.fait .t{text-decoration:line-through;color:var(--mute)}
 <div style="margin-bottom:12px"><a href="telephone.html">← Retour au scan</a></div>
 <div id="msg"></div>
 
+<div class="card" id="raccCarte" style="display:none">
+  <h2>Mes applications</h2>
+  <div class="liens" id="raccourcis"></div>
+</div>
+
 <div class="card">
   <h2>Voir les promos en ligne</h2>
   <div class="liens" id="liens"></div>
@@ -82,7 +87,7 @@ const LIENS = [
   { nom: "Promos Leclerc", url: "" }
 ];
 const $ = (id) => document.getElementById(id);
-let stock = {}, courses = {}, promos = [];
+let stock = {}, courses = {}, promos = [], raccourcis = {};
 
 async function db(methode, chemin, corps) {
   const r = await fetch(DB + chemin + ".json", { method: methode, body: corps === undefined ? undefined : JSON.stringify(corps) });
@@ -109,7 +114,21 @@ function li(classe) { const e = document.createElement("li"); if (classe) { e.cl
 function span(cls, txt) { const s = document.createElement("span"); s.className = cls; s.textContent = txt; return s; }
 function bouton(txt, cls, fn) { const b = document.createElement("button"); b.textContent = txt; if (cls) { b.className = cls; } b.onclick = fn; return b; }
 
+function afficherRaccourcis() {
+  const zone = $("raccourcis"); zone.innerHTML = "";
+  const ids = Object.keys(raccourcis).filter(function (k) { return raccourcis[k] && raccourcis[k].nom; });
+  $("raccCarte").style.display = ids.length ? "block" : "none";
+  ids.forEach(function (k) {
+    const r = raccourcis[k], lien = Profil.lienRaccourci(r);
+    if (!lien) { return; }
+    const a = document.createElement("a"); a.href = lien; a.textContent = (r.icone || "📱") + " " + r.nom;
+    if (lien.indexOf("intent:") !== 0) { a.target = "_blank"; a.rel = "noopener"; }
+    zone.appendChild(a);
+  });
+}
+
 function afficher() {
+  afficherRaccourcis();
   const liens = $("liens"); liens.innerHTML = "";
   LIENS.forEach(function (l) {
     if (!l.url) { return; }
@@ -163,7 +182,7 @@ function afficher() {
 async function charger() {
   try {
     const d = (await db("GET", "/frigo")) || {};
-    stock = d.stock || {}; courses = d.courses || {}; promos = listePromos(d.promos);
+    stock = d.stock || {}; courses = d.courses || {}; promos = listePromos(d.promos); raccourcis = d.raccourcis || {};
     afficher();
   } catch (e) { message("Hors ligne : données non à jour."); }
 }
