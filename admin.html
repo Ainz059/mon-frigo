@@ -55,8 +55,7 @@ input{font-size:16px;padding:10px;border:0;border-radius:6px;background:var(--tx
         </div>
         <input id="rAndroid" type="text" placeholder="Android : lien Play Store ou nom de l'appli (com.…)">
         <input id="rIos" type="text" placeholder="iPhone : lien App Store (https://apps.apple.com/…)">
-        <input id="rWeb" type="text" placeholder="Site web de secours (https://…)">
-        <label class="mute" style="display:flex;gap:8px;align-items:center;margin:4px 0 10px"><input id="rDirect" type="checkbox" checked style="width:auto;margin:0"> Android : essayer d'ouvrir directement l'application</label>
+        <input id="rWeb" type="text" placeholder="Site web (facultatif, seulement si pas d'application)">
         <div class="duo">
           <button id="rAdd">Ajouter le raccourci</button>
           <button id="rLidl" class="alt">Préremplir Lidl Plus</button>
@@ -176,8 +175,7 @@ $("rLidl").onclick = function () {
   $("rIcone").value = "🛒"; $("rNom").value = "Lidl Plus";
   $("rAndroid").value = "https://play.google.com/store/apps/details?id=com.lidl.eci.lidlplus";
   $("rIos").value = "https://apps.apple.com/fr/app/id1238611143";
-  $("rWeb").value = "https://www.tiendeo.fr/saint-amand-les-eaux/lidl";
-  $("rDirect").checked = true;
+  $("rWeb").value = "";
 };
 $("rAdd").onclick = async function () {
   const m = $("rMsg"); m.className = "err";
@@ -190,7 +188,7 @@ $("rAdd").onclick = async function () {
   if (!paquet && !ios && !web) { m.textContent = "Renseigne au moins un lien."; return; }
   const id = "r" + Date.now() + Math.floor(Math.random() * 100);
   try {
-    await Profil.db("PUT", "/frigo/raccourcis/" + id, { nom: nom, icone: $("rIcone").value.trim() || "📱", paquet: paquet, ios: ios, web: web, direct: $("rDirect").checked });
+    await Profil.db("PUT", "/frigo/raccourcis/" + id, { nom: nom, icone: $("rIcone").value.trim() || "📱", paquet: paquet, ios: ios, web: web });
     ["rIcone", "rNom", "rAndroid", "rIos", "rWeb"].forEach(function (x) { $(x).value = ""; });
     m.className = "ok"; m.textContent = nom + " ajouté."; afficherRacc();
   } catch (e) { m.textContent = "Enregistrement impossible."; }

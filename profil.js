@@ -210,17 +210,18 @@
   function httpOk(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : ""; }
   function lienRaccourci(r) {
     var ua = navigator.userAgent;
-    var android = /android/i.test(ua);
+    var tactile = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    var petit = !!(window.screen && window.screen.width <= 700);
     var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    // En "Version pour ordinateur", Chrome n'écrit plus "Android" : on le déduit alors de l'écran tactile étroit.
+    var android = !ios && (/android/i.test(ua) || (tactile && petit && /linux|x11/i.test(ua)));
     var paquet = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(r.paquet || "") ? r.paquet : "";
     var store = paquet ? "https://play.google.com/store/apps/details?id=" + paquet : "";
-    var web = httpOk(r.web), lienIos = httpOk(r.ios);
-    if (android && paquet) {
-      if (r.direct) { return "intent://#Intent;package=" + paquet + ";S.browser_fallback_url=" + encodeURIComponent(store) + ";end"; }
-      return store;
-    }
+    var lienIos = httpOk(r.ios), web = httpOk(r.web);
+    // Une appli : on ouvre sa fiche dans le store du téléphone (bouton "Ouvrir"), jamais un site web.
+    if (android && store) { return store; }
     if (ios && lienIos) { return lienIos; }
-    return web || lienIos || store;
+    return store || lienIos || web;
   }
 
   window.Profil = { init: init, db: db, hash: hash, avatarEl: avatarEl, liste: chargerListe, courant: function () { return courant; }, lienRaccourci: lienRaccourci };
