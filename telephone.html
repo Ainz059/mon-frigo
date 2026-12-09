@@ -60,6 +60,7 @@ li span.q{color:var(--tom);font-weight:bold}
     <input id="codeManuel" type="text" inputmode="numeric" placeholder="Ex : 3017620422003" style="margin:0">
     <button id="codeBtn" class="alt" style="flex:0 0 auto">OK</button>
   </div>
+  <button id="manuelBtn" class="alt" style="width:100%;margin-top:14px">✍️ Saisir un produit à la main</button>
 </div>
 
 <div class="card" id="scanVue" style="display:none">
@@ -83,10 +84,12 @@ li span.q{color:var(--tom);font-weight:bold}
 </div>
 
 <div class="card" id="nouveau" style="display:none">
-  <h2>Nouveau produit</h2>
+  <h2 id="nvTitre">Nouveau produit</h2>
   <div class="mute" id="nvCode" style="margin-bottom:8px"></div>
-  <div class="lbl">Lier à un produit déjà dans le stock (facultatif)</div>
-  <select id="nvLien"></select>
+  <div id="nvLienBloc">
+    <div class="lbl">Lier à un produit déjà dans le stock (facultatif)</div>
+    <select id="nvLien"></select>
+  </div>
   <div class="lbl">Nom du produit</div>
   <input id="nvNom" type="text">
   <div class="row">
@@ -187,6 +190,8 @@ $("cfOk").onclick = async function () {
 
 async function proposerNouveau(code) {
   codeEnCours = code;
+  $("nvTitre").textContent = "Nouveau produit";
+  $("nvLienBloc").style.display = "block";
   $("nvCode").textContent = "Code " + code + " inconnu. Recherche du nom…";
   $("nvNom").value = ""; $("nvQte").value = 1; $("nvMin").value = 1;
   const sel = $("nvLien"); sel.innerHTML = "";
@@ -208,7 +213,7 @@ async function proposerNouveau(code) {
 $("nvNon").onclick = terminerSaisie;
 $("nvOk").onclick = async function () {
   try {
-    const lien = $("nvLien").value;
+    const lien = codeEnCours ? $("nvLien").value : "";
     const qte = parseInt($("nvQte").value, 10) || 0;
     if (lien) {
       await db("PUT", "/frigo/codes/" + codeEnCours, lien);
@@ -216,16 +221,37 @@ $("nvOk").onclick = async function () {
     } else {
       const nom = $("nvNom").value.trim();
       if (!nom) { message("Donne un nom au produit.", "err"); return; }
-      const id = "i" + Date.now() + Math.floor(Math.random() * 1000);
-      const min = parseInt($("nvMin").value, 10) || 0;
-      await db("PUT", "/frigo/stock/" + id, { nom: nom, qte: qte, min: min });
-      await db("PUT", "/frigo/codes/" + codeEnCours, id);
-      message(nom + " ajouté : " + qte, "ok");
-      await chargerStock();
+      // Même nom qu'un produit existant : on ajoute à ce produit au lieu de créer un doublon
+      const existant = Object.keys(stock).filter(function (k) {
+        return stock[k] && stock[k].nom && stock[k].nom.trim().toLowerCase() === nom.toLowerCase();
+      })[0];
+      if (existant) {
+        if (codeEnCours) { await db("PUT", "/frigo/codes/" + codeEnCours, existant); }
+        await ajouterQuantite(existant, Math.max(1, qte));
+      } else {
+        const id = "i" + Date.now() + Math.floor(Math.random() * 1000);
+        const min = parseInt($("nvMin").value, 10) || 0;
+        await db("PUT", "/frigo/stock/" + id, { nom: nom, qte: qte, min: min });
+        if (codeEnCours) { await db("PUT", "/frigo/codes/" + codeEnCours, id); }
+        message(nom + " ajouté : " + qte, "ok");
+        await chargerStock();
+      }
     }
     terminerSaisie();
   } catch (e) { message("Enregistrement impossible. Réessaie.", "err"); }
 };
+
+function proposerManuel() {
+  busy = true; codeEnCours = "";
+  $("nvTitre").textContent = "Produit saisi à la main";
+  $("nvCode").textContent = "Écris le nom du produit, sa quantité actuelle et son seuil.";
+  $("nvLienBloc").style.display = "none"; $("nvLien").value = "";
+  $("nvNom").value = ""; $("nvQte").value = 1; $("nvMin").value = 1;
+  $("nouveau").style.display = "block";
+  $("nouveau").scrollIntoView({ behavior: "smooth" });
+  $("nvNom").focus();
+}
+$("manuelBtn").onclick = proposerManuel;
 
 $("codeBtn").onclick = function () { traiter($("codeManuel").value); $("codeManuel").value = ""; };
 

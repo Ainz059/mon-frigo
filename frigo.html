@@ -31,11 +31,28 @@ button{border:0;border-radius:8px;width:46px;height:44px;font-size:22px;backgrou
 button.alt{background:var(--line);color:var(--txt)}
 .mute{color:var(--mute);font-size:14px;padding:10px 0}
 #msg{font-size:13px;color:var(--tom);min-height:18px;margin-top:6px}
+button.large{width:100%;height:auto;padding:13px;font-size:16px}
+.lbl{font-size:13px;color:var(--mute);margin:10px 0 4px}
+.duo{display:flex;gap:8px}.duo>div{flex:1}
+#ajoutForm{display:none;padding:12px;margin:10px 0}
 </style>
 </head>
 <body>
 <h1>Dans mon frigo</h1>
 <input id="cherche" type="search" placeholder="Chercher un produit">
+<button id="ajoutBtn" class="alt large" style="margin-top:10px">＋ Ajouter un produit à la main</button>
+<div id="ajoutForm" class="card">
+  <div class="lbl" style="margin-top:0">Nom du produit</div>
+  <input id="aNom" type="text" placeholder="Ex : Yaourts nature">
+  <div class="duo">
+    <div><div class="lbl">Quantité actuelle</div><input id="aQte" type="number" value="1"></div>
+    <div><div class="lbl">Seuil (à acheter en dessous)</div><input id="aMin" type="number" value="1"></div>
+  </div>
+  <div class="duo" style="margin-top:12px">
+    <button id="aOk" class="large">Ajouter</button>
+    <button id="aNon" class="alt large">Annuler</button>
+  </div>
+</div>
 <div id="msg"></div>
 <div id="liste"><div class="mute">Chargement…</div></div>
 
@@ -98,6 +115,35 @@ function dessiner() {
   if (!tous.length) { zone.innerHTML = '<div class="mute">' + (filtre ? "Aucun produit trouvé." : "Le stock est vide. Ajoute des produits avec le scan.") + "</div>"; }
 }
 $("cherche").oninput = dessiner;
+
+function info(texte, ok) { const m = $("msg"); m.textContent = texte; m.style.color = ok ? "var(--mint)" : "var(--tom)"; }
+$("ajoutBtn").onclick = function () {
+  const f = $("ajoutForm"); f.style.display = f.style.display === "block" ? "none" : "block";
+  if (f.style.display === "block") { $("aNom").focus(); }
+};
+$("aNon").onclick = function () { $("ajoutForm").style.display = "none"; };
+$("aOk").onclick = async function () {
+  const nom = $("aNom").value.trim();
+  if (!nom) { info("Écris le nom du produit.", false); return; }
+  const qte = parseInt($("aQte").value, 10) || 0, min = parseInt($("aMin").value, 10) || 0;
+  const existant = Object.keys(stock).filter(function (k) { return stock[k] && stock[k].nom.trim().toLowerCase() === nom.toLowerCase(); })[0];
+  occupe++;
+  try {
+    if (existant) {
+      const q = stock[existant].qte + Math.max(1, qte);
+      stock[existant].qte = q;
+      await Profil.db("PUT", "/frigo/stock/" + existant + "/qte", q);
+      info(nom + " existe déjà : quantité portée à " + q + ".", true);
+    } else {
+      const id = "i" + Date.now() + Math.floor(Math.random() * 1000);
+      stock[id] = { nom: nom, qte: qte, min: min };
+      await Profil.db("PUT", "/frigo/stock/" + id, stock[id]);
+      info(nom + " ajouté au stock.", true);
+    }
+    $("aNom").value = ""; $("aQte").value = 1; $("aMin").value = 1; $("ajoutForm").style.display = "none";
+  } catch (e) { info("Ajout impossible : vérifie la connexion.", false); }
+  occupe--; dessiner();
+};
 Profil.init(); charger(); setInterval(charger, 10000);
 if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
 </script>
