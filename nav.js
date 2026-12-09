@@ -129,11 +129,25 @@
       badge(); if (ouvert) { dessiner(); }
     }).catch(function () {});
   }
+  // Hauteur du volet : 74 % de l'écran, corrigée si mobile.js a agrandi la page.
+  function tailleFeuille() {
+    var f = document.getElementById("nvFeuille"); if (!f) { return; }
+    var z = parseFloat(document.documentElement.style.zoom) || 1;
+    var h = (window.innerHeight || 600) * 0.74 / z;
+    f.style.height = Math.round(h) + "px";
+  }
   function basculer(v) {
     ouvert = v;
+    if (v) { tailleFeuille(); }
     document.getElementById("nvFeuille").classList.toggle("on", v);
     document.getElementById("nvVoile").classList.toggle("on", v);
-    if (v) { dessiner(); charger(); }
+    if (v) {
+      try { dessiner(); } catch (e) {
+        var c = document.getElementById("nvCorps");
+        if (c) { c.textContent = "Affichage impossible : " + (e && e.message ? e.message : e); c.style.color = "#e8573f"; }
+      }
+      charger();
+    }
   }
 
   function init() {
@@ -165,6 +179,9 @@
     var corps = el("div"); corps.id = "nvCorps"; f.appendChild(corps);
     document.body.appendChild(voile); document.body.appendChild(f);
 
+    window.addEventListener("orientationchange", function () { setTimeout(tailleFeuille, 400); });
+    window.addEventListener("resize", tailleFeuille);
+    tailleFeuille();
     charger(); setInterval(charger, 10000);
   }
 
