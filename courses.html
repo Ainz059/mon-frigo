@@ -43,6 +43,12 @@ li .t{flex:1}li.fait .t{text-decoration:line-through;color:var(--mute)}
 <div style="margin-bottom:12px"><a href="telephone.html">← Retour au scan</a></div>
 <div id="msg"></div>
 
+<div class="card">
+  <h2>Ajouter depuis une image</h2>
+  <div class="mute" style="margin-bottom:10px">Photographie un produit (rien n'est enregistré dans ta galerie), ou colle son nom : Mon Frigo l'ajoute à ta liste.</div>
+  <div class="liens"><a href="capture.html">📷 Ajouter depuis une image</a></div>
+</div>
+
 <div class="card" id="raccCarte" style="display:none">
   <h2>Mes applications</h2>
   <div class="liens" id="raccourcis"></div>
@@ -126,6 +132,20 @@ function li(classe) { const e = document.createElement("li"); if (classe) { e.cl
 function span(cls, txt) { const s = document.createElement("span"); s.className = cls; s.textContent = txt; return s; }
 function bouton(txt, cls, fn) { const b = document.createElement("button"); b.textContent = txt; if (cls) { b.className = cls; } b.onclick = fn; return b; }
 
+// En lançant une autre application (ex : Lidl Plus), on laisse un rappel dans les notifications :
+// un appui dessus ouvre la page « Ajouter depuis une image ». (Nécessite l'autorisation des notifications.)
+async function rappelCapture() {
+  try {
+    if (!("Notification" in window) || Notification.permission !== "granted") { return; }
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification("Mon Frigo", {
+      body: "Touche ici pour ajouter un produit aux courses (capture d'écran)",
+      tag: "mf-capture", icon: "icon-192.png", silent: true, requireInteraction: true,
+      data: { mf: "capture", url: new URL("capture.html", location.href).href }
+    });
+  } catch (e) {}
+}
+
 function afficherRaccourcis() {
   const zone = $("raccourcis"); zone.innerHTML = "";
   const ids = Object.keys(raccourcis).filter(function (k) { return raccourcis[k] && raccourcis[k].nom; });
@@ -135,6 +155,7 @@ function afficherRaccourcis() {
     if (!lien) { return; }
     const a = document.createElement("a"); a.href = lien; a.textContent = (r.icone || "📱") + " " + r.nom;
     if (lien.indexOf("intent:") !== 0) { a.target = "_blank"; a.rel = "noopener"; }
+    a.addEventListener("click", rappelCapture);
     zone.appendChild(a);
   });
 }

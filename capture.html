@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="mobile.js"></script>
+<script src="juice.js"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16221e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon Frigo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Mon Frigo - Ajouter depuis une image</title>
+<style>
+:root{--bg:#16221e;--card:#1f322c;--line:#2c463e;--txt:#edefe6;--mute:#b9c4b8;--mint:#7fd1c0;--tom:#e8573f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Arial,Helvetica,sans-serif;font-size:16px}
+body{padding:max(12px,env(safe-area-inset-top)) 12px 16px}
+h1,h2{font-family:Georgia,serif;font-weight:normal;margin:0}
+h1{font-size:26px;color:var(--mint);margin-bottom:10px}
+h2{font-size:18px;color:var(--mint);margin-bottom:8px}
+a{color:var(--mint)}
+.card{background:var(--card);border-radius:8px;padding:12px;margin-bottom:12px}
+button{font-size:17px;border:0;border-radius:8px;padding:12px 14px;background:var(--mint);color:var(--bg)}
+button.alt{background:var(--line);color:var(--txt)}
+.gros{width:100%;padding:16px 14px;font-size:18px}
+input[type=text]{width:100%;font-size:17px;padding:12px;border:0;border-radius:6px;background:var(--txt);color:var(--bg);margin-bottom:10px}
+.mute{color:var(--mute);font-size:14px;line-height:1.4}
+.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
+canvas{width:100%;height:auto;display:block;border-radius:6px;background:#0f1815}
+#msg{display:none;margin-top:12px;padding:12px;border-radius:6px;background:var(--line)}
+#msg.ok{display:block;border-left:5px solid var(--mint)}#msg.err{display:block;border-left:5px solid var(--tom)}
+</style>
+</head>
+<body>
+<h1>Ajouter aux courses</h1>
+
+<div class="card">
+  <h2>1. Trouve le nom du produit</h2>
+  <div class="mute" style="margin-bottom:10px">Rien n'est enregistré dans ta galerie : la photo reste dans l'application le temps de lire le nom, puis disparaît. Elle n'est envoyée nulle part.</div>
+  <button id="camera" class="gros">📷 Photographier le produit</button>
+  <div id="zoneCamera" style="display:none;margin-top:10px">
+    <video id="video" playsinline muted autoplay style="width:100%;border-radius:6px;background:#0f1815"></video>
+    <div class="row"><button id="capter">⏺ Capturer</button><button id="annulerCam" class="alt">Annuler</button></div>
+  </div>
+  <input type="file" id="fichier" accept="image/*" style="display:none">
+  <button id="choisir" class="gros alt" style="margin-top:10px">🖼️ Utiliser une image de la galerie</button>
+  <div id="zoneImage" style="display:none">
+    <div class="mute" style="margin:12px 0 6px">Appuie sur « Entourer », puis glisse le doigt autour du nom du produit.</div>
+    <canvas id="cv"></canvas>
+    <div class="row">
+      <button id="entourer" class="alt">✏️ Entourer le nom</button>
+      <button id="lire">🔍 Lire le nom</button>
+    </div>
+    <div id="ocrEtat" class="mute" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2. Nom du produit</h2>
+  <input id="nom" type="text" placeholder="Ex : Lait demi-écrémé 1 L">
+  <div class="row" style="margin:0 0 10px"><button id="coller" class="alt">📋 Coller un texte copié</button></div>
+  <div id="aideNom" class="mute" style="margin:-2px 0 10px"></div>
+  <button id="ajout" class="gros">Ajouter aux courses</button>
+  <div id="msg"></div>
+  <div style="margin-top:12px"><a href="courses.html">Voir la liste de courses →</a></div>
+</div>
+
+<script src="profil.js"></script>
+<script src="nav.js"></script>
+<script src="recettes.js"></script>
+<script src="repas.js"></script>
+<script src="push.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+let img = null, sel = null, debut = null, modeSel = false, worker = null;
+
+function message(t, c) { const m = $("msg"); m.textContent = t; m.className = c; }
+
+// ---------- Image ----------
+function afficherSource(src, w, h) {
+  img = src; sel = null;
+  const e = Math.min(1, 1100 / w);
+  cv.width = Math.round(w * e); cv.height = Math.round(h * e);
+  dessiner();
+  $("zoneImage").style.display = "block";
+  $("ocrEtat").textContent = "";
+  $("zoneImage").scrollIntoView({ behavior: "smooth" });
+}
+function charger(blob) {
+  const url = URL.createObjectURL(blob), im = new Image();
+  im.onload = function () {
+    afficherSource(im, im.width, im.height);
+    URL.revokeObjectURL(url);
+  };
+  im.onerror = function () { message("Image illisible. Essaie une autre image.", "err"); };
+  im.src = url;
+}
+function dessiner() {
+  if (!img) { return; }
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  if (sel && sel.w > 1 && sel.h > 1) {
+    ctx.fillStyle = "rgba(127,209,192,.22)"; ctx.fillRect(sel.x, sel.y, sel.w, sel.h);
+    ctx.lineWidth = Math.max(3, cv.width / 220); ctx.strokeStyle = "#7fd1c0"; ctx.strokeRect(sel.x, sel.y, sel.w, sel.h);
+  }
+}
+function pos(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height };
+}
+function finSelection() {
+  modeSel = false; debut = null; cv.style.touchAction = "auto"; cv.style.outline = "none";
+  $("entourer").textContent = "✏️ Entourer le nom";
+}
+$("entourer").onclick = function () {
+  modeSel = !modeSel;
+  cv.style.touchAction = modeSel ? "none" : "auto";   // pendant la sélection, le doigt ne fait pas défiler la page
+  cv.style.outline = modeSel ? "3px solid #7fd1c0" : "none";
+  $("entourer").textContent = modeSel ? "✏️ Glisse sur l'image…" : "✏️ Entourer le nom";
+};
+cv.addEventListener("pointerdown", function (e) {
+  if (!modeSel) { return; }
+  cv.setPointerCapture(e.pointerId); debut = pos(e); sel = { x: debut.x, y: debut.y, w: 0, h: 0 }; dessiner();
+});
+cv.addEventListener("pointermove", function (e) {
+  if (!modeSel || !debut) { return; }
+  const p = pos(e);
+  sel = { x: Math.min(debut.x, p.x), y: Math.min(debut.y, p.y), w: Math.abs(p.x - debut.x), h: Math.abs(p.y - debut.y) };
+  dessiner();
+});
+cv.addEventListener("pointerup", function () {
+  if (!modeSel || !debut) { return; }
+  if (sel && (sel.w < 12 || sel.h < 12)) { sel = null; }
+  finSelection(); dessiner();
+});
+$("choisir").onclick = function () { $("fichier").click(); };
+$("fichier").onchange = function (e) { const f = e.target.files && e.target.files[0]; if (f) { charger(f); } };
+
+// ---------- Caméra en direct : on prend une image de l'écran vidéo, rien n'est écrit dans la galerie ----------
+let flux = null;
+function arreterCamera() {
+  if (flux) { flux.getTracks().forEach(function (t) { t.stop(); }); flux = null; }
+  $("zoneCamera").style.display = "none";
+}
+$("camera").onclick = async function () {
+  $("msg").className = "";
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { message("Caméra indisponible sur cet appareil.", "err"); return; }
+  try {
+    flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false });
+    const v = $("video"); v.srcObject = flux; await v.play();
+    $("zoneCamera").style.display = "block";
+  } catch (e) { arreterCamera(); message("Caméra refusée ou impossible : autorise l'accès dans le navigateur.", "err"); }
+};
+$("capter").onclick = function () {
+  const v = $("video");
+  if (!v.videoWidth) { return; }
+  const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext("2d").drawImage(v, 0, 0);
+  arreterCamera();
+  afficherSource(c, c.width, c.height);
+};
+$("annulerCam").onclick = arreterCamera;
+window.addEventListener("pagehide", arreterCamera);
+
+// ---------- Coller un texte copié (ex : nom copié dans Lidl Plus) ----------
+$("coller").onclick = async function () {
+  const aide = $("aideNom");
+  try {
+    const t = await navigator.clipboard.readText();
+    const nom = String(t || "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim().slice(0, 90);
+    if (!nom) { aide.textContent = "Le presse-papiers ne contient pas de texte utilisable."; return; }
+    $("nom").value = nom.charAt(0).toUpperCase() + nom.slice(1);
+    aide.textContent = "Texte collé : vérifie le nom, puis ajoute-le.";
+  } catch (e) { aide.textContent = "Collage impossible : autorise l'accès au presse-papiers, ou colle le texte à la main dans le champ."; }
+};
+
+// ---------- Lecture du texte (OCR) ----------
+function nettoyer(texte) {
+  const lignes = String(texte || "").split(/\r?\n/).map(function (l) {
+    return l.replace(/[|_~=<>{}\[\]\\^`]/g, " ").replace(/\s+/g, " ").trim();
+  }).filter(function (l) {
+    return (l.match(/[A-Za-zÀ-ÿ]/g) || []).length >= 3 && !/^\d+[.,]\d{2}\s*(€|eur|euros)?$/i.test(l);
+  });
+  const nom = lignes.slice(0, 2).join(" ").slice(0, 90);
+  return nom.charAt(0).toUpperCase() + nom.slice(1);
+}
+function chargerTesseract() {
+  return new Promise(function (ok, ko) {
+    if (window.Tesseract) { ok(); return; }
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js";
+    s.onload = ok; s.onerror = function () { ko(new Error("chargement")); };
+    document.head.appendChild(s);
+  });
+}
+$("lire").onclick = async function () {
+  if (!img) { message("Choisis d'abord une image.", "err"); return; }
+  const etat = $("ocrEtat"), bouton = $("lire");
+  bouton.disabled = true;
+  try {
+    // Zone entourée (ou toute l'image), agrandie et en gris pour mieux lire
+    const z = (sel && sel.w > 12 && sel.h > 12) ? sel : { x: 0, y: 0, w: cv.width, h: cv.height };
+    const f = Math.max(1, Math.min(3, 900 / z.w));
+    const t = document.createElement("canvas"); t.width = Math.round(z.w * f); t.height = Math.round(z.h * f);
+    const c2 = t.getContext("2d");
+    if ("filter" in c2) { c2.filter = "grayscale(1) contrast(1.3)"; }
+    c2.drawImage(cv, z.x, z.y, z.w, z.h, 0, 0, t.width, t.height);
+
+    etat.textContent = "Préparation du lecteur de texte (la première fois, quelques secondes)…";
+    await chargerTesseract();
+    if (!worker) {
+      worker = await Tesseract.createWorker("fra", 1, {
+        logger: function (m) { if (m.status === "recognizing text") { etat.textContent = "Lecture… " + Math.round(m.progress * 100) + " %"; } }
+      });
+    }
+    const r = await worker.recognize(t);
+    const nom = nettoyer(r.data.text);
+    if (nom) { $("nom").value = nom; etat.textContent = "Nom lu : vérifie-le et corrige-le si besoin."; }
+    else { etat.textContent = "Aucun texte lisible. Entoure plus précisément le nom, ou écris-le toi-même."; }
+  } catch (e) {
+    etat.textContent = "Lecture impossible (connexion ou lecteur indisponible). Écris le nom du produit toi-même.";
+  }
+  bouton.disabled = false;
+};
+window.addEventListener("pagehide", function () { if (worker) { try { worker.terminate(); } catch (e) {} } });
+
+// ---------- Ajouter aux courses ----------
+function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); }
+$("ajout").onclick = async function () {
+  const nom = $("nom").value.trim();
+  if (!nom) { message("Écris ou lis d'abord le nom du produit.", "err"); return; }
+  try {
+    const cs = (await Profil.db("GET", "/frigo/courses")) || {};
+    const deja = Object.keys(cs).some(function (k) { return cs[k] && !cs[k].fait && norm(cs[k].texte) === norm(nom); });
+    if (deja) { message("« " + nom + " » est déjà dans ta liste de courses.", "err"); return; }
+    const id = "i" + Date.now() + Math.floor(Math.random() * 1000);
+    await Profil.db("PUT", "/frigo/courses/" + id, { texte: nom, fait: false });
+    message(nom + " ajouté à la liste de courses.", "ok");
+    $("nom").value = ""; sel = null; dessiner(); $("ocrEtat").textContent = "";
+  } catch (e) { message("Ajout impossible : vérifie la connexion.", "err"); }
+};
+
+// ---------- Image ou texte partagé depuis une autre application (Android) ----------
+(async function () {
+  try {
+    const rappel = await navigator.serviceWorker.ready;   // on retire le rappel en notification, s'il y en a un
+    (await rappel.getNotifications({ tag: "mf-capture" })).forEach(function (n) { n.close(); });
+  } catch (e) {}
+  if (!("caches" in window)) { return; }
+  const partage = new URLSearchParams(location.search).get("partage");
+  try {
+    const c = await caches.open("mon-frigo-partage");
+    const cleMeta = new URL("partage-meta", location.href).href, cleImage = new URL("partage-image", location.href).href;
+    if (!partage) { await c.delete(cleMeta); await c.delete(cleImage); return; }   // aucun reste d'image ne traîne dans l'application
+    const m = await c.match(cleMeta), i = await c.match(cleImage);
+    const meta = m ? await m.json() : null;
+    if (i) { charger(await i.blob()); }
+    if (meta) {
+      const texte = String(meta.title || meta.text || "").replace(/https?:\/\/\S+/g, "").trim();
+      if (texte && !$("nom").value) { $("nom").value = texte.slice(0, 90); }
+    }
+    await c.delete(cleMeta); await c.delete(cleImage);
+  } catch (e) {}
+  try { history.replaceState(null, "", "capture.html"); } catch (e) {}
+})();
+
+Profil.init();
+if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
+</script>
+</body>
+</html>
