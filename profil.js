@@ -187,6 +187,12 @@
           .catch(function () { err.textContent = "Hors ligne."; });
       });
     }
+    function sonOn() { try { return localStorage.getItem("frigo_son") !== "off"; } catch (e) { return true; } }
+    bouton("🔔 Son des notifications : " + (sonOn() ? "activé" : "désactivé"), true, function () {
+      try { localStorage.setItem("frigo_son", sonOn() ? "off" : "on"); } catch (e) {}
+      if (sonOn() && window.Nav && window.Nav.son) { window.Nav.son(); }   // petit aperçu quand on l'active
+      menu();
+    });
     bouton("Changer de profil", true, function () {
       try { localStorage.removeItem(CLE); localStorage.removeItem(CLE + "_nom"); } catch (e) {}
       courant = null; majBarre(); choisir();

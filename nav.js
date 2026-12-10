@@ -126,11 +126,37 @@
     if (window.Repas) { var sr = el("div"); corps.appendChild(sr); try { window.Repas.afficher(sr); } catch (e) {} }
   }
 
+  // ---------- Son quand quelque chose de nouveau arrive (application ouverte) ----------
+  function sonActif() { try { return localStorage.getItem("frigo_son") !== "off"; } catch (e) { return true; } }
+  function jouerSon() {
+    if (!sonActif()) { return; }
+    try { var a = new Audio("son-notification.m4a"); var p = a.play(); if (p && p.catch) { p.catch(function () {}); } } catch (e) {}
+    try { if (navigator.vibrate) { navigator.vibrate([120, 60, 120]); } } catch (e) {}
+  }
+  // Nouvelle tâche/événement pour moi, ou ma demande acceptée/terminée par quelqu'un d'autre.
+  // La toute première lecture ne sonne pas (elle sert seulement à mémoriser ce qui existe déjà).
+  function sonNouveautes() {
+    var me = moi(); if (!me) { return; }
+    var cle = "frigo_vus_" + me.id, vus = null, etat = {};
+    try { vus = JSON.parse(sessionStorage.getItem(cle) || "null"); } catch (e) {}
+    agenda.forEach(function (t) { etat[t.id] = t.statut || "ouverte"; });
+    if (vus) {
+      var sonne = false;
+      agenda.forEach(function (t) {
+        var avant = vus[t.id];
+        if (avant === undefined) { if (t.de !== me.id && pourMoi(t) && t.statut !== "terminee") { sonne = true; } }
+        else if (avant !== etat[t.id] && t.de === me.id && (etat[t.id] === "acceptee" || etat[t.id] === "terminee")) { sonne = true; }
+      });
+      if (sonne) { jouerSon(); }
+    }
+    try { sessionStorage.setItem(cle, JSON.stringify(etat)); } catch (e) {}
+  }
+
   function charger() {
     if (!window.Profil) { return Promise.resolve(); }
     return window.Profil.db("GET", "/frigo/agenda").then(function (o) {
       agenda = Object.keys(o || {}).map(function (k) { var t = o[k]; t.id = k; return t; });
-      badge(); if (ouvert) { dessiner(); }
+      sonNouveautes(); badge(); if (ouvert) { dessiner(); }
     }).catch(function () {});
   }
   // Hauteur du volet : 74 % de l'écran, corrigée si mobile.js a agrandi la page.
@@ -189,6 +215,6 @@
     charger(); setInterval(charger, 10000);
   }
 
-  window.Nav = { init: init, charger: charger, dateTexte: dateTexte, plus: plus };
+  window.Nav = { init: init, charger: charger, dateTexte: dateTexte, plus: plus, son: jouerSon };
   if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", init); } else { init(); }
 })();

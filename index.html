@@ -65,6 +65,7 @@ input,select{font-size:16px;padding:8px;border:0;border-radius:4px;background:#e
 <div class="wrap">
   <div class="top">
     <div class="name">Mon Frigo <span id="net" style="font-size:12px;color:#b9c4b8"></span></div>
+    <div style="float:left;margin-left:16px;padding-top:6px"><button id="sonBtn" class="alt" style="padding:5px 10px;font-size:13px"></button></div>
     <div class="clock" id="clock"></div>
   </div>
 
@@ -197,6 +198,7 @@ function synchroniser() {
     derniereSignature = txt;
     stock = versListe(d.stock);
     agenda = versListe(d.agenda);
+    detecterNouveaux();
     repas = versListe(d.repas);
     promos = listePromos(d.promos);
     courses = versListe(d.courses);
@@ -347,6 +349,34 @@ function modifierEnLigne(chemin, obj) {
 function ecrireAgenda(t) {
   ecrire("/frigo/agenda/" + t.id, { type: t.type, texte: t.texte, date: t.date, heure: t.heure || "", pour: t.pour,
     pourNoms: t.pourNoms, deNom: t.deNom, statut: t.statut, urgent: !!t.urgent, cree: t.cree });
+}
+// ---- Son quand une nouvelle tâche ou un nouvel événement arrive ----
+var vusAgenda = null;
+function sonActifT() { try { return window.localStorage.getItem("frigo_son") !== "off"; } catch (e) { return true; } }
+function majBoutonSon(txt) {
+  var b = $("sonBtn");
+  vider(b);
+  b.appendChild(document.createTextNode(txt || (sonActifT() ? "🔔 Son activé" : "🔕 Son coupé")));
+}
+function jouerSonT() {
+  if (!sonActifT()) { return; }
+  try {
+    var a = new Audio("son-notification.m4a");
+    var p = a.play();
+    if (p && p.catch) { p.catch(function () { majBoutonSon("🔔 Touche pour activer le son"); }); }
+  } catch (e) {}
+}
+function detecterNouveaux() {
+  var i, cur = {}, nouveau = false, t;
+  for (i = 0; i < agenda.length; i++) { cur[agenda[i].id] = true; }
+  if (vusAgenda !== null) {
+    for (i = 0; i < agenda.length; i++) {
+      t = agenda[i];
+      if (!vusAgenda[t.id] && t.deNom !== "Tablette" && t.statut !== "terminee") { nouveau = true; }
+    }
+    if (nouveau) { jouerSonT(); }
+  }
+  vusAgenda = cur;
 }
 function afficherTabs() {
   var box = $("tabs"), n, auj = dateTexte(new Date());
@@ -538,12 +568,17 @@ document.addEventListener("click", function (e) {
   }
 }, false);
 $("tacheBtn").onclick = ajouterTache;
+$("sonBtn").onclick = function () {
+  try { window.localStorage.setItem("frigo_son", sonActifT() ? "off" : "on"); } catch (e) {}
+  majBoutonSon();
+  if (sonActifT()) { jouerSonT(); }   // un toucher débloque aussi la lecture automatique du son
+};
 $("sBtn").onclick = ajouterProduit;
 
 // ---- Démarrage ----
 majHorloge(); setInterval(majHorloge, 30000);
 chargerMeteo(); setInterval(chargerMeteo, 30 * 60 * 1000);
-afficherTabs(); afficherAgenda(); afficherRepas(); afficherStock();
+majBoutonSon(); afficherTabs(); afficherAgenda(); afficherRepas(); afficherStock();
 afficherPromos(); afficherCourses();
 synchroniser(); setInterval(synchroniser, 5000);
 </script>

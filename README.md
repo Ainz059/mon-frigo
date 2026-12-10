@@ -14,11 +14,13 @@ synchronisés entre la tablette et les téléphones grâce à Firebase Realtime 
 - `mobile.js` : corrige l'affichage quand Chrome est resté en « Version pour ordinateur » sur un téléphone.
 - `repas.js` : planning des repas, plats enregistrés et idées de recettes (volet Semaine).
 - `recettes.js` : base de recettes simples (modifiable).
+- `son-notification.m4a` : son joué à l'arrivée d'une tâche ou d'un événement (application ouverte, tablette).
 - `nav.js` : barre du bas et volet « Cette semaine » des téléphones.
 - `push.js` : notifications push (OneSignal) ; renseigner l'App ID en haut du fichier.
 - `sw.js` : service worker (installation, cache, notifications).
 - `envoyer-notifications.gs` : script Google Apps Script d'envoi des notifications (à coller sur script.google.com, pas à envoyer sur GitHub).
 - `sync-agenda-google.gs` : script Google Apps Script (à coller sur script.google.com, pas à envoyer sur GitHub).
+- `capture.html` : ajouter un produit aux courses à partir d'une image (capture d'écran, partage Android) avec lecture du nom (OCR).
 - `courses.html` : liste de courses partagée et promos de la semaine.
 
 ## Réglages
