@@ -46,6 +46,16 @@ input,select{font-size:16px;padding:8px;border:0;border-radius:4px;background:#e
 .row.low .q{color:#e8573f;font-weight:bold}
 .row.done .txt{text-decoration:line-through;color:#8a978c}
 .small{font-size:12px;color:#b9c4b8}
+.sect{font-family:Georgia,serif;font-size:17px;margin:12px 0 2px;padding-top:4px;color:#7fd1c0}
+.sect.buy{color:#e8573f}
+.sect.first{margin-top:0}
+.row.ag .txt{width:64%;padding-top:2px}
+.row.rp .txt{width:34%;padding-top:0;color:#7fd1c0}
+.row.rp .ctl{width:64%;text-align:left}
+.tri{color:#e8573f;font-weight:bold}
+.tag{display:inline-block;font-size:11px;background:#2c463e;color:#7fd1c0;border-radius:3px;padding:1px 5px;margin-right:2px}
+.alerte{background:#3a1f1c;color:#e8573f;padding:8px;border-radius:4px;margin-bottom:8px;font-weight:bold}
+.chk{font-size:13px;color:#b9c4b8;display:block;margin-top:6px}
 .stockadd input.n{width:44%;float:left;margin-right:2%}
 .stockadd input.s{width:16%;float:left;margin-right:2%}
 .stockadd button{float:right;width:32%}
@@ -65,28 +75,43 @@ input,select{font-size:16px;padding:8px;border:0;border-radius:4px;background:#e
       <div class="clear"></div>
     </div>
     <div class="panel">
-      <h2>Tâches</h2>
-      <div class="tabs" id="tabs"></div>
+      <h2>Tâches et événements</h2>
+      <div id="urgence"></div>
       <div id="taches"></div>
+      <div class="small" style="margin-top:10px">Ajouter une tâche pour :</div>
+      <div class="tabs" id="tabs" style="margin-top:4px"></div>
       <div class="add">
         <input type="text" id="tacheTxt" placeholder="Nouvelle tâche">
         <button id="tacheBtn">Ajouter</button>
       </div>
+      <label class="chk"><input type="checkbox" id="tacheUrg"> Urgent (triangle rouge)</label>
+    </div>
+    <div class="panel">
+      <h2>Repas de la semaine</h2>
+      <div id="repas"></div>
     </div>
   </div>
 
   <div class="col">
     <div class="panel">
       <h2>Stock du frigo</h2>
-      <div id="alerte" class="msg"></div>
+      <div id="alerte"></div>
       <div id="stock"></div>
       <div class="add stockadd">
         <input type="text" class="n" id="sNom" placeholder="Produit">
         <input type="number" class="s" id="sQte" placeholder="Qté" value="1">
-        <input type="number" class="s" id="sMin" placeholder="Min" value="1">
+        <input type="number" class="s" id="sMin" placeholder="Seuil" value="1">
         <button id="sBtn">Ajouter</button>
       </div>
-      <div class="small" style="margin-top:6px">Qté = quantité actuelle. Min = seuil sous lequel le produit passe en rouge.</div>
+      <div class="small" style="margin-top:6px">Qté = quantité actuelle. Seuil = quantité en dessous de laquelle le produit passe dans « À acheter ».</div>
+    </div>
+    <div class="panel">
+      <h2>Promos de la semaine</h2>
+      <div id="promos"></div>
+    </div>
+    <div class="panel">
+      <h2>Liste de courses</h2>
+      <div id="courses"></div>
     </div>
   </div>
   <div class="clear"></div>
@@ -160,7 +185,6 @@ function versListe(obj) {
   return out;
 }
 function ecrireStock(p) { ecrire("/frigo/stock/" + p.id, { nom: p.nom, qte: p.qte, min: p.min }); }
-function ecrireTache(t) { ecrire("/frigo/taches/" + t.id, { jour: t.jour, texte: t.texte, fait: t.fait }); }
 
 function synchroniser() {
   api("GET", "/frigo", null, function (txt) {
@@ -172,10 +196,69 @@ function synchroniser() {
     try { d = JSON.parse(txt) || {}; } catch (e) { return; }
     derniereSignature = txt;
     stock = versListe(d.stock);
-    taches = versListe(d.taches);
-    sauver("stock", stock); sauver("taches", taches);
-    afficherStock(); afficherTaches();
+    agenda = versListe(d.agenda);
+    repas = versListe(d.repas);
+    promos = listePromos(d.promos);
+    courses = versListe(d.courses);
+    afficherPromos(); afficherCourses();
+    sauver("stock", stock);
+    afficherStock(); afficherAgenda(); afficherRepas();
   }, function () { statut(false); });
+}
+
+// ---- Promos et liste de courses (lecture seule sur la tablette) ----
+var promos = [], courses = [];
+function norm(s) {
+  s = String(s || "").toLowerCase();
+  var m = [["àâä", "a"], ["éèêë", "e"], ["îï", "i"], ["ôö", "o"], ["ùûü", "u"], ["ç", "c"]], i, j;
+  for (i = 0; i < m.length; i++) { for (j = 0; j < m[i][0].length; j++) { s = s.split(m[i][0].charAt(j)).join(m[i][1]); } }
+  return s;
+}
+function aujourdhui() {
+  var d = new Date(), mo = d.getMonth() + 1, jo = d.getDate();
+  return d.getFullYear() + "-" + (mo < 10 ? "0" : "") + mo + "-" + (jo < 10 ? "0" : "") + jo;
+}
+function listePromos(p) {
+  var out = [], k, o, auj = aujourdhui();
+  if (!p || !p.offres) { return out; }
+  o = p.offres;
+  for (k in o) {
+    if (o.hasOwnProperty(k) && o[k] && o[k].produit && (!o[k].fin || o[k].fin >= auj)) { out.push(o[k]); }
+  }
+  return out;
+}
+function promoUtile(promo) {
+  var i;
+  for (i = 0; i < stock.length; i++) {
+    if (stock[i].qte < stock[i].min && stock[i].nom.length >= 3 && norm(promo.produit).indexOf(norm(stock[i].nom)) >= 0) { return true; }
+  }
+  return false;
+}
+function afficherPromos() {
+  var box = $("promos"), i, liste = promos.slice(0);
+  vider(box);
+  liste.sort(function (a, b) { return (promoUtile(b) ? 1 : 0) - (promoUtile(a) ? 1 : 0); });
+  for (i = 0; i < liste.length && i < 8; i++) {
+    var r = el("div", "row");
+    r.appendChild(el("div", "txt", (promoUtile(liste[i]) ? "★ " : "") + liste[i].produit));
+    var c = el("div", "ctl");
+    c.appendChild(el("span", "small", [liste[i].prix, liste[i].enseigne].join(" · ")));
+    r.appendChild(c);
+    box.appendChild(r);
+  }
+  if (!liste.length) { box.appendChild(el("div", "msg", "Aucune promo. Importe-les depuis la page Courses du téléphone.")); }
+}
+function afficherCourses() {
+  var box = $("courses"), i, nb = 0;
+  vider(box);
+  for (i = 0; i < courses.length; i++) {
+    if (courses[i].fait) { continue; }
+    nb++;
+    var r = el("div", "row");
+    r.appendChild(el("div", "txt", courses[i].texte));
+    box.appendChild(r);
+  }
+  if (!nb) { box.appendChild(el("div", "msg", "Aucun article ajouté à la main.")); }
 }
 
 // ---- Horloge ----
@@ -185,6 +268,7 @@ function majHorloge() {
   var m = (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
   $("clock").innerHTML = h + ":" + m + "<br><span style='font-size:14px;color:#b9c4b8'>" +
     JOURS_LONGS[d.getDay()] + " " + d.getDate() + " " + MOIS[d.getMonth()] + "</span>";
+  if (typeof afficherAgenda === "function" && $("taches").firstChild) { afficherTabs(); afficherAgenda(); afficherRepas(); }
 }
 
 // ---- Météo (Open-Meteo, gratuit, sans clé) ----
@@ -238,85 +322,174 @@ function chargerMeteo() {
   req.send();
 }
 
-// ---- Tâches par jour ----
-var taches = charger("taches", []);
-var jourChoisi = new Date().getDay();
+// ---- Tâches et événements (classés par date) ----
+var agenda = [];
+var repas = [];
+var dateChoisie = "";
 
+function dateTexte(d) {
+  var m = d.getMonth() + 1, j = d.getDate();
+  return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (j < 10 ? "0" : "") + j;
+}
+function ajouterJours(n) { var d = new Date(); d.setDate(d.getDate() + n); return d; }
+function libelleJour(ds, n) {
+  if (n === 0) { return "Aujourd'hui"; }
+  if (n === 1) { return "Demain"; }
+  var p = ds.split("-");
+  var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+  var t = JOURS_LONGS[d.getDay()] + " " + d.getDate() + " " + MOIS[d.getMonth()];
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function modifierEnLigne(chemin, obj) {
+  derniereEcriture = new Date().getTime();
+  api("PATCH", chemin, obj, function () { statut(true); }, function () { statut(false); });
+}
+function ecrireAgenda(t) {
+  ecrire("/frigo/agenda/" + t.id, { type: t.type, texte: t.texte, date: t.date, heure: t.heure || "", pour: t.pour,
+    pourNoms: t.pourNoms, deNom: t.deNom, statut: t.statut, urgent: !!t.urgent, cree: t.cree });
+}
 function afficherTabs() {
-  var box = $("tabs"), i;
+  var box = $("tabs"), n, auj = dateTexte(new Date());
+  if (!dateChoisie || dateChoisie < auj) { dateChoisie = auj; }
   vider(box);
-  for (i = 0; i < 7; i++) {
-    var j = (i + 1) % 7; // commence par lundi
-    var b = el("button", j === jourChoisi ? "on" : "off", JOURS[j]);
-    b.setAttribute("data-jour", j);
+  for (n = 0; n < 7; n++) {
+    var d = ajouterJours(n), ds = dateTexte(d);
+    var b = el("button", ds === dateChoisie ? "on" : "off", n === 0 ? "Auj." : JOURS[d.getDay()]);
+    b.setAttribute("data-date", ds);
     box.appendChild(b);
   }
 }
-function afficherTaches() {
-  var box = $("taches"), i, nb = 0;
-  vider(box);
-  for (i = 0; i < taches.length; i++) {
-    var t = taches[i];
-    if (t.jour !== jourChoisi) { continue; }
-    nb++;
-    var r = el("div", "row" + (t.fait ? " done" : ""));
-    r.appendChild(el("div", "txt", t.texte));
-    var c = el("div", "ctl");
-    var bf = el("button", "alt", t.fait ? "Rouvrir" : "Fait");
+function triHeure(a, b) {
+  var x = a.heure || "99:99", y = b.heure || "99:99";
+  return x < y ? -1 : (x > y ? 1 : 0);
+}
+function ligneAgenda(t, enRetard) {
+  var fini = t.statut === "terminee";
+  var r = el("div", "row ag" + (fini ? " done" : ""));
+  var txt = el("div", "txt");
+  if ((t.urgent || enRetard) && !fini) { txt.appendChild(el("span", "tri", "▲ ")); }
+  txt.appendChild(el("span", "tag", t.type === "evenement" ? "Événement" : "Tâche"));
+  txt.appendChild(document.createTextNode(" " + (t.heure ? t.heure + " · " : "") + t.texte));
+  var info = ["Pour : " + (t.pourNoms || "Tous")];
+  if (t.statut === "acceptee" && t.parNom) { info.push(t.parNom + " a accepté la tâche"); }
+  if (fini) { info.push("Terminé" + (t.parNom ? " par " + t.parNom : "")); }
+  if (t.deNom) { info.push("de " + t.deNom); }
+  txt.appendChild(el("div", "small", info.join(" · ")));
+  r.appendChild(txt);
+  var c = el("div", "ctl");
+  if (t.type !== "evenement" && !fini) {
+    var bf = el("button", "alt", "Fait");
     bf.setAttribute("data-act", "fait"); bf.setAttribute("data-id", t.id);
-    var bs = el("button", "alt", "×");
-    bs.setAttribute("data-act", "suppr"); bs.setAttribute("data-id", t.id);
-    c.appendChild(bf); c.appendChild(document.createTextNode(" ")); c.appendChild(bs);
+    c.appendChild(bf); c.appendChild(document.createTextNode(" "));
+  }
+  var bs = el("button", "alt", "×");
+  bs.setAttribute("data-act", "suppr"); bs.setAttribute("data-id", t.id);
+  c.appendChild(bs);
+  r.appendChild(c);
+  return r;
+}
+function afficherAgenda() {
+  var box = $("taches"), i, n, nb = 0, urg = 0, auj = dateTexte(new Date());
+  var retard = [], parJour = {}, t;
+  vider(box);
+  for (i = 0; i < agenda.length; i++) {
+    t = agenda[i];
+    if (!t.date) { continue; }
+    if (t.date < auj) { if (t.statut !== "terminee") { retard.push(t); } continue; }
+    if (!parJour[t.date]) { parJour[t.date] = []; }
+    parJour[t.date].push(t);
+  }
+  if (retard.length) {
+    box.appendChild(el("div", "sect buy first", "En retard (" + retard.length + ")"));
+    for (i = 0; i < retard.length; i++) { box.appendChild(ligneAgenda(retard[i], true)); nb++; urg++; }
+  }
+  for (n = 0; n < 7; n++) {
+    var ds = dateTexte(ajouterJours(n)), lst = parJour[ds];
+    if (!lst || !lst.length) { continue; }
+    lst.sort(triHeure);
+    box.appendChild(el("div", "sect" + (nb === 0 ? " first" : ""), libelleJour(ds, n)));
+    for (i = 0; i < lst.length; i++) {
+      box.appendChild(ligneAgenda(lst[i], false)); nb++;
+      if (lst[i].urgent && lst[i].statut !== "terminee") { urg++; }
+    }
+  }
+  if (!nb) { box.appendChild(el("div", "msg", "Rien de prévu cette semaine.")); }
+  var u = $("urgence");
+  vider(u);
+  if (urg) { u.appendChild(el("div", "alerte", "▲ " + urg + (urg > 1 ? " tâches urgentes ou en retard" : " tâche urgente ou en retard"))); }
+}
+function afficherRepas() {
+  var box = $("repas"), n, i, nb = 0, parJour = {};
+  vider(box);
+  for (i = 0; i < repas.length; i++) {
+    if (repas[i].date && repas[i].nom) {
+      if (!parJour[repas[i].date]) { parJour[repas[i].date] = {}; }
+      parJour[repas[i].date][repas[i].moment] = repas[i].nom;
+    }
+  }
+  for (n = 0; n < 7; n++) {
+    var ds = dateTexte(ajouterJours(n)), j = parJour[ds];
+    if (!j) { continue; }
+    nb++;
+    var r = el("div", "row rp");
+    r.appendChild(el("div", "txt", libelleJour(ds, n)));
+    var c = el("div", "ctl");
+    if (j.midi) { c.appendChild(el("div", "", "Midi : " + j.midi)); }
+    if (j.soir) { c.appendChild(el("div", "", "Soir : " + j.soir)); }
     r.appendChild(c);
     box.appendChild(r);
   }
-  if (nb === 0) { box.appendChild(el("div", "msg", "Aucune tâche ce jour-là.")); }
+  if (!nb) { box.appendChild(el("div", "msg", "Aucun repas prévu. Planifie-les depuis l'application (volet Semaine).")); }
 }
 function ajouterTache() {
   var champ = $("tacheTxt"), texte = champ.value.replace(/^\s+|\s+$/g, "");
   if (!texte) { return; }
-  var t = { id: nouvelId(), jour: jourChoisi, texte: texte, fait: false };
-  taches.push(t);
-  sauver("taches", taches);
-  ecrireTache(t);
-  champ.value = "";
-  afficherTaches();
+  var t = { id: nouvelId(), type: "tache", texte: texte, date: dateChoisie || dateTexte(new Date()), heure: "",
+    pour: { tous: true }, pourNoms: "Tous", deNom: "Tablette", statut: "ouverte", urgent: $("tacheUrg").checked,
+    cree: new Date().getTime() };
+  agenda.push(t);
+  ecrireAgenda(t);
+  champ.value = ""; $("tacheUrg").checked = false;
+  afficherAgenda();
 }
 
 // ---- Stock ----
 var stock = charger("stock", []);
 
+function ligneStock(p, bas) {
+  var r = el("div", "row" + (bas ? " low" : ""));
+  r.appendChild(el("div", "txt", p.nom));
+  var c = el("div", "ctl");
+  var bm = el("button", "alt", "−");
+  bm.setAttribute("data-act", "moins"); bm.setAttribute("data-id", p.id);
+  var q = el("span", "q", String(p.qte));
+  var bp = el("button", "", "+");
+  bp.setAttribute("data-act", "plus"); bp.setAttribute("data-id", p.id);
+  var bs = el("button", "alt", "×");
+  bs.setAttribute("data-act", "suppr"); bs.setAttribute("data-id", p.id);
+  c.appendChild(bm); c.appendChild(q); c.appendChild(bp);
+  c.appendChild(document.createTextNode(" ")); c.appendChild(bs);
+  r.appendChild(c);
+  return r;
+}
 function afficherStock() {
-  var box = $("stock"), i, manque = [];
+  var box = $("stock"), i, aAcheter = [], dispo = [];
   vider(box);
   var liste = stock.slice(0);
-  liste.sort(function (a, b) {
-    var la = a.qte < a.min ? 0 : 1, lb = b.qte < b.min ? 0 : 1;
-    if (la !== lb) { return la - lb; }
-    return a.nom < b.nom ? -1 : 1;
-  });
+  liste.sort(function (a, b) { return a.nom < b.nom ? -1 : 1; });
   for (i = 0; i < liste.length; i++) {
-    var p = liste[i], bas = p.qte < p.min;
-    if (bas) { manque.push(p.nom); }
-    var r = el("div", "row" + (bas ? " low" : ""));
-    r.appendChild(el("div", "txt", p.nom + (bas ? " (à racheter)" : "")));
-    var c = el("div", "ctl");
-    var bm = el("button", "alt", "−");
-    bm.setAttribute("data-act", "moins"); bm.setAttribute("data-id", p.id);
-    var q = el("span", "q", String(p.qte));
-    var bp = el("button", "", "+");
-    bp.setAttribute("data-act", "plus"); bp.setAttribute("data-id", p.id);
-    var bs = el("button", "alt", "×");
-    bs.setAttribute("data-act", "suppr"); bs.setAttribute("data-id", p.id);
-    c.appendChild(bm); c.appendChild(q); c.appendChild(bp);
-    c.appendChild(document.createTextNode(" ")); c.appendChild(bs);
-    r.appendChild(c);
-    box.appendChild(r);
+    if (liste[i].qte < liste[i].min) { aAcheter.push(liste[i]); } else { dispo.push(liste[i]); }
+  }
+  if (aAcheter.length) {
+    box.appendChild(el("div", "sect buy first", "À acheter (" + aAcheter.length + ")"));
+    for (i = 0; i < aAcheter.length; i++) { box.appendChild(ligneStock(aAcheter[i], true)); }
+  }
+  if (dispo.length) {
+    box.appendChild(el("div", "sect" + (aAcheter.length ? "" : " first"), "Stock disponible (" + dispo.length + ")"));
+    for (i = 0; i < dispo.length; i++) { box.appendChild(ligneStock(dispo[i], false)); }
   }
   if (liste.length === 0) { box.appendChild(el("div", "msg", "Le stock est vide. Ajoute un premier produit.")); }
   $("alerte").innerHTML = "";
-  $("alerte").appendChild(document.createTextNode(
-    manque.length ? "À racheter : " + manque.join(", ") : "Rien à racheter pour le moment."));
 }
 function ajouterProduit() {
   var nom = $("sNom").value.replace(/^\s+|\s+$/g, "");
@@ -340,21 +513,21 @@ function trouverIndex(liste, id) {
 }
 document.addEventListener("click", function (e) {
   var cible = e.target || e.srcElement;
-  var jour = cible.getAttribute ? cible.getAttribute("data-jour") : null;
+  var jour = cible.getAttribute ? cible.getAttribute("data-date") : null;
   var act = cible.getAttribute ? cible.getAttribute("data-act") : null;
   var id = cible.getAttribute ? cible.getAttribute("data-id") : null;
   var idx;
   if (jour !== null && jour !== undefined) {
-    jourChoisi = parseInt(jour, 10); afficherTabs(); afficherTaches(); return;
+    dateChoisie = jour; afficherTabs(); return;
   }
   if (!act) { return; }
   var parent = cible.parentNode.parentNode.parentNode;
   if (parent === $("taches")) {
-    idx = trouverIndex(taches, id);
+    idx = trouverIndex(agenda, id);
     if (idx < 0) { return; }
-    if (act === "fait") { taches[idx].fait = !taches[idx].fait; ecrireTache(taches[idx]); }
-    if (act === "suppr") { supprimerEnLigne("/frigo/taches/" + taches[idx].id); taches.splice(idx, 1); }
-    sauver("taches", taches); afficherTaches();
+    if (act === "fait") { agenda[idx].statut = "terminee"; modifierEnLigne("/frigo/agenda/" + agenda[idx].id, { statut: "terminee" }); }
+    if (act === "suppr") { supprimerEnLigne("/frigo/agenda/" + agenda[idx].id); agenda.splice(idx, 1); }
+    afficherAgenda();
   } else if (parent === $("stock")) {
     idx = trouverIndex(stock, id);
     if (idx < 0) { return; }
@@ -370,7 +543,8 @@ $("sBtn").onclick = ajouterProduit;
 // ---- Démarrage ----
 majHorloge(); setInterval(majHorloge, 30000);
 chargerMeteo(); setInterval(chargerMeteo, 30 * 60 * 1000);
-afficherTabs(); afficherTaches(); afficherStock();
+afficherTabs(); afficherAgenda(); afficherRepas(); afficherStock();
+afficherPromos(); afficherCourses();
 synchroniser(); setInterval(synchroniser, 5000);
 </script>
 </body>

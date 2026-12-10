@@ -35,10 +35,11 @@
       "#nvBar a,#nvBar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;color:#b9c4b8;text-decoration:none;font-size:11px;background:none;border:0;position:relative;font-family:Arial,Helvetica,sans-serif}" +
       "#nvBar .ic{font-size:21px;line-height:1}" +
       "#nvBar .on{color:#7fd1c0}" +
+      "@keyframes nvPop{0%{transform:scale(.4)}60%{transform:scale(1.35)}100%{transform:scale(1)}}#nvBadge.pop{animation:nvPop .5s ease-out}" +
       "#nvBadge{position:absolute;top:2px;left:55%;min-width:18px;height:18px;border-radius:9px;background:#e8573f;color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px;display:none}" +
       "#nvVoile{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .25s}" +
       "#nvVoile.on{opacity:1;pointer-events:auto}" +
-      "#nvFeuille{position:fixed;left:0;right:0;bottom:0;z-index:700;height:74%;background:#16221e;color:#edefe6;border-radius:18px 18px 0 0;border-top:2px solid #7fd1c0;transform:translateY(102%);transition:transform .3s ease;display:flex;flex-direction:column;font-family:Arial,Helvetica,sans-serif}" +
+      "#nvFeuille{position:fixed;left:0;right:0;bottom:0;z-index:700;height:74%;background:#16221e;color:#edefe6;border-radius:18px 18px 0 0;border-top:2px solid #7fd1c0;transform:translateY(102%);transition:transform .4s cubic-bezier(.22,1,.36,1);display:flex;flex-direction:column;font-family:Arial,Helvetica,sans-serif}" +
       "#nvFeuille.on{transform:none}" +
       ".nvPoignee{width:44px;height:5px;border-radius:3px;background:#2c463e;margin:8px auto 4px}" +
       ".nvTete{display:flex;align-items:center;gap:8px;padding:4px 14px 8px}.nvTete b{flex:1;font-family:Georgia,serif;font-weight:normal;font-size:21px;color:#7fd1c0}" +
@@ -60,6 +61,7 @@
     agenda.forEach(function (t) {
       if (t.type !== "evenement" && t.statut !== "terminee" && t.date && t.date <= fin && pourMoi(t) && t.date >= "0000") { n++; }
     });
+    if (n && String(n) !== b.textContent) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
     b.textContent = n; b.style.display = n ? "block" : "none";
   }
 
@@ -120,6 +122,8 @@
       lst.forEach(function (t) { corps.appendChild(ligne(t, false)); nb++; });
     }
     if (!nb) { corps.appendChild(el("p", "", tout ? "Rien de prévu cette semaine." : "Rien de prévu pour toi cette semaine.")).style.color = "#b9c4b8"; }
+    // Planning des repas, après les tâches et événements
+    if (window.Repas) { var sr = el("div"); corps.appendChild(sr); try { window.Repas.afficher(sr); } catch (e) {} }
   }
 
   function charger() {

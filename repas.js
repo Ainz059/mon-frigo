@@ -38,6 +38,8 @@
     var p = mots(nomProduit), a = mots(variante);
     if (p.indexOf(a) < 0) { return false; }
     if (a === " pomme " && p.indexOf(" de terre ") >= 0) { return false; }   // « pomme » ne doit pas viser « pomme de terre »
+    // « pâtes » (à cuire) ne doit pas viser une pâte à pizza, à tarte, brisée, feuilletée ou à tartiner
+    if (a === " pate " && /(pizza|brisee|feuillete|tarte|sablee|tartiner)/.test(p)) { return false; }
     return true;
   }
   function disponible(stock, ingredient) {

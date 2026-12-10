@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="mobile.js"></script>
+<script src="juice.js"></script>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#16221e">
 <link rel="icon" href="icon-192.png">
@@ -79,6 +80,8 @@ li .t{flex:1}li.fait .t{text-decoration:line-through;color:var(--mute)}
 
 <script src="profil.js"></script>
 <script src="nav.js"></script>
+<script src="recettes.js"></script>
+<script src="repas.js"></script>
 <script src="push.js"></script>
 <script>
 const DB = "https://mon-frigo-e5fa5-default-rtdb.europe-west1.firebasedatabase.app";
@@ -105,8 +108,16 @@ function listePromos(p) {
     .filter(function (x) { return x && x.produit && (!x.fin || x.fin >= auj); });
 }
 function manquants() {
-  return Object.keys(stock).map(function (k) { return stock[k]; })
-    .filter(function (p) { return p.qte < p.min; }).sort(function (a, b) { return a.nom < b.nom ? -1 : 1; });
+  return Object.keys(stock).filter(function (k) { return stock[k] && stock[k].nom && stock[k].qte < stock[k].min; })
+    .map(function (k) { const p = stock[k]; return { id: k, nom: p.nom, qte: p.qte, min: p.min }; })
+    .sort(function (a, b) { return a.nom < b.nom ? -1 : 1; });
+}
+// Produit acheté : on remet la quantité dans le stock sans scanner (+1, ou tout ce qui manquait)
+async function acheter(p, quantite) {
+  const nouvelle = p.qte + quantite;
+  stock[p.id].qte = nouvelle; afficher();
+  try { await db("PUT", "/frigo/stock/" + p.id + "/qte", nouvelle); }
+  catch (e) { stock[p.id].qte = p.qte; afficher(); message("Hors ligne : quantité non enregistrée."); }
 }
 function utile(promo) {
   return manquants().some(function (p) { return p.nom.length >= 3 && norm(promo.produit).indexOf(norm(p.nom)) >= 0; });
@@ -141,7 +152,14 @@ function afficher() {
   const m = manquants();
   if (!m.length) { const e = li(); e.appendChild(span("mute", "Rien ne manque.")); auto.appendChild(e); }
   m.forEach(function (p) {
-    const e = li(); e.appendChild(span("t", p.nom)); e.appendChild(span("q", "× " + Math.max(1, p.min - p.qte))); auto.appendChild(e);
+    const besoin = Math.max(1, p.min - p.qte);
+    const e = li();
+    const t = document.createElement("span"); t.className = "t"; t.textContent = p.nom;
+    const d = document.createElement("div"); d.className = "mute"; d.textContent = "Stock : " + p.qte + " / seuil " + p.min; t.appendChild(d);
+    e.appendChild(t); e.appendChild(span("q", "× " + besoin));
+    e.appendChild(bouton("+", "", function () { acheter(p, 1); }));
+    if (besoin > 1) { const b = bouton("✓ " + besoin, "alt", function () { acheter(p, besoin); }); b.title = "Tout acheté"; e.appendChild(b); }
+    auto.appendChild(e);
   });
 
   const man = $("manuel"); man.innerHTML = "";
