@@ -90,7 +90,6 @@ li .t{flex:1}li.fait .t{text-decoration:line-through;color:var(--mute)}
 <script src="repas.js"></script>
 <script src="push.js"></script>
 <script>
-const DB = "https://mon-frigo-e5fa5-default-rtdb.europe-west1.firebasedatabase.app";
 // Pages de promos (à compléter pour Leclerc : colle ici l'adresse de la page de ton magasin)
 const LIENS = [
   { nom: "Promos Lidl", url: "https://www.tiendeo.fr/saint-amand-les-eaux/lidl" },
@@ -99,11 +98,8 @@ const LIENS = [
 const $ = (id) => document.getElementById(id);
 let stock = {}, courses = {}, promos = [], raccourcis = {};
 
-async function db(methode, chemin, corps) {
-  const r = await fetch(DB + chemin + ".json", { method: methode, body: corps === undefined ? undefined : JSON.stringify(corps) });
-  if (!r.ok) { throw new Error("HTTP " + r.status); }
-  return r.json();
-}
+// Toutes les données passent par Profil.db, qui les range sous le nœud secret du code famille.
+async function db(methode, chemin, corps) { return Profil.db(methode, chemin, corps); }
 function message(t) { const m = $("msg"); m.textContent = t; m.style.display = "block"; setTimeout(function () { m.style.display = "none"; }, 4000); }
 function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function aujourdhui() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }

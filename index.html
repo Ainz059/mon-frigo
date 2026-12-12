@@ -117,6 +117,7 @@ input,select{font-size:16px;padding:8px;border:0;border-radius:4px;background:#e
   </div>
   <div class="clear"></div>
 </div>
+<div style="text-align:center;padding:4px 0 16px"><a href="#" id="chgCode" style="color:#2c463e;font-size:12px;text-decoration:none">Changer le code famille</a></div>
 
 <script>
 // Compatible anciens navigateurs : pas de fetch, pas de "=>", pas de let/const.
@@ -126,6 +127,26 @@ var CONFIG = {
   lat: 50.36, lon: 3.52, ville: "Valenciennes",
   db: "https://mon-frigo-e5fa5-default-rtdb.europe-west1.firebasedatabase.app"
 };
+
+// ---- Code famille : toutes les données sont rangées sous /famille_<code> ----
+var CLE_CODE = "frigo_code";
+function nettoyerCode(c) { return String(c || "").replace(/^\s+|\s+$/g, "").replace(/^famille_/, ""); }
+function codeValide(c) { return /^[A-Za-z0-9_-]{16,64}$/.test(c); }
+function codeFamille() {
+  try { var c = window.localStorage.getItem(CLE_CODE); return (c && codeValide(c)) ? c : ""; } catch (e) { return ""; }
+}
+function memoriserCode(c) { try { window.localStorage.setItem(CLE_CODE, c); return true; } catch (e) { return false; } }
+function racine() { return "/famille_" + codeFamille(); }
+// Lien de partage : index.html#code=XXXX enregistre le code puis efface le lien de la barre d'adresse
+(function () {
+  try {
+    var m = /[#&]code=([^&]+)/.exec(window.location.hash || "");
+    if (!m) { return; }
+    var c = nettoyerCode(decodeURIComponent(m[1]));
+    if (codeValide(c)) { memoriserCode(c); }
+    if (window.history && window.history.replaceState) { window.history.replaceState(null, "", window.location.pathname + window.location.search); }
+  } catch (e) {}
+})();
 
 var JOURS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 var JOURS_LONGS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
@@ -165,7 +186,7 @@ function api(methode, chemin, corps, ok, ko) {
     if (req.status >= 200 && req.status < 300) { if (ok) { ok(req.responseText); } }
     else { if (ko) { ko(); } }
   };
-  req.open(methode, CONFIG.db + chemin + ".json", true);
+  req.open(methode, CONFIG.db + racine() + chemin + ".json", true);
   req.send(corps === null ? null : JSON.stringify(corps));
 }
 function ecrire(chemin, valeur) {
@@ -575,12 +596,76 @@ $("sonBtn").onclick = function () {
 };
 $("sBtn").onclick = ajouterProduit;
 
+// ---- Écran de saisie du code famille ----
+function verifierCode(code, ok, ko) {
+  var req = new XMLHttpRequest();
+  req.onreadystatechange = function () {
+    if (req.readyState !== 4) { return; }
+    if (req.status === 200) {
+      var d = null;
+      try { d = JSON.parse(req.responseText); } catch (e) {}
+      ok(!!d);
+    } else { ko(req.status); }
+  };
+  req.open("GET", CONFIG.db + "/famille_" + code + "/profils.json?shallow=true", true);
+  req.send(null);
+}
+function ecranCode() {
+  var o = el("div", "");
+  o.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:1000;background:#16221e;color:#edefe6;overflow:auto;text-align:center;padding:40px 20px";
+  var h = el("h2", "", "Code famille"); h.style.cssText = "font-size:30px;color:#7fd1c0;margin-bottom:12px";
+  var note = el("div", "", "Saisis le code secret de ta famille. Il protège vos données et n'est demandé qu'une fois sur cet appareil.");
+  note.style.cssText = "color:#b9c4b8;font-size:16px;max-width:460px;margin:0 auto 20px";
+  var champ = document.createElement("input"); champ.type = "text"; champ.placeholder = "Code famille";
+  champ.style.cssText = "width:90%;max-width:460px;font-size:20px;padding:14px;border:0;border-radius:6px;background:#edefe6;color:#16221e";
+  champ.setAttribute("autocapitalize", "off"); champ.setAttribute("autocomplete", "off"); champ.setAttribute("spellcheck", "false");
+  var err = el("div", "", ""); err.style.cssText = "min-height:48px;margin:12px auto;max-width:460px;color:#e8573f;font-size:15px";
+  var actions = el("div", "", "");
+  function bouton(txt, alt, fn) {
+    var b = el("button", alt ? "alt" : "", txt); b.style.cssText = "font-size:20px;padding:14px 22px;margin:6px";
+    b.onclick = fn; return b;
+  }
+  function terminer(code) {
+    if (memoriserCode(code)) { window.location.reload(); }
+    else { err.style.color = "#e8573f"; err.firstChild.nodeValue = "Impossible d'enregistrer le code sur cet appareil."; }
+  }
+  function message(t, couleur) { err.style.color = couleur; vider(err); err.appendChild(document.createTextNode(t)); }
+  function valider() {
+    var code = nettoyerCode(champ.value);
+    if (!codeValide(code)) { message("Le code doit faire 16 à 64 caractères : lettres, chiffres, tiret (-) ou tiret bas (_).", "#e8573f"); return; }
+    message("Vérification…", "#b9c4b8");
+    verifierCode(code, function (existe) {
+      if (existe) { terminer(code); return; }
+      message("Aucune donnée trouvée avec ce code. Vérifie qu'il est identique à celui des autres appareils. Si c'est un tout nouveau code, continue.", "#e8a05a");
+      vider(actions);
+      actions.appendChild(bouton("Corriger le code", true, function () { vider(actions); actions.appendChild(bouton("Valider", false, valider)); message("", "#b9c4b8"); }));
+      actions.appendChild(bouton("Continuer quand même", false, function () { terminer(code); }));
+    }, function (statut) {
+      message("Vérification impossible (HTTP " + statut + "). Vérifie le Wi-Fi, ou que les règles Firebase ont bien été mises à jour.", "#e8573f");
+    });
+  }
+  actions.appendChild(bouton("Valider", false, valider));
+  o.appendChild(h); o.appendChild(note); o.appendChild(champ); o.appendChild(err); o.appendChild(actions);
+  document.body.appendChild(o);
+}
+$("chgCode").onclick = function () {
+  if (window.confirm("Changer le code famille sur cet appareil ?")) {
+    try { window.localStorage.removeItem(CLE_CODE); } catch (e) {}
+    window.location.reload();
+  }
+  return false;
+};
+
 // ---- Démarrage ----
-majHorloge(); setInterval(majHorloge, 30000);
-chargerMeteo(); setInterval(chargerMeteo, 30 * 60 * 1000);
-majBoutonSon(); afficherTabs(); afficherAgenda(); afficherRepas(); afficherStock();
-afficherPromos(); afficherCourses();
-synchroniser(); setInterval(synchroniser, 5000);
+if (!codeFamille()) {
+  ecranCode();
+} else {
+  majHorloge(); setInterval(majHorloge, 30000);
+  chargerMeteo(); setInterval(chargerMeteo, 30 * 60 * 1000);
+  majBoutonSon(); afficherTabs(); afficherAgenda(); afficherRepas(); afficherStock();
+  afficherPromos(); afficherCourses();
+  synchroniser(); setInterval(synchroniser, 5000);
+}
 </script>
 </body>
 </html>

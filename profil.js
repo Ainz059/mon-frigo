@@ -6,8 +6,29 @@
   var COULEURS = ["#7fd1c0", "#e8a05a", "#c58be0", "#6fa8e8", "#e86f8f", "#9cc56b"];
   var courant = null, liste = {}, tentatives = 0, bloqueJusque = 0;
 
+  // ---------- Code famille : toutes les données sont rangées sous /famille_<code> ----------
+  var CLE_CODE = "frigo_code";
+  function nettoyerCode(c) { return String(c || "").replace(/^\s+|\s+$/g, "").replace(/^famille_/, ""); }
+  function codeValide(c) { return /^[A-Za-z0-9_-]{16,64}$/.test(c); }
+  function codeFamille() {
+    try { var c = localStorage.getItem(CLE_CODE); return (c && codeValide(c)) ? c : ""; } catch (e) { return ""; }
+  }
+  function memoriserCode(c) { try { localStorage.setItem(CLE_CODE, c); return true; } catch (e) { return false; } }
+  function genererCode() {
+    var abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", a = new Uint8Array(24), s = "", i;
+    crypto.getRandomValues(a);
+    for (i = 0; i < a.length; i++) { s += abc.charAt(a[i] % abc.length); }
+    return s;
+  }
+  function changerCode() {
+    if (!confirm("Changer le code famille sur cet appareil ? Tu devras saisir le nouveau code, puis choisir ton profil.")) { return; }
+    try { localStorage.removeItem(CLE_CODE); localStorage.removeItem(CLE); localStorage.removeItem(CLE + "_nom"); sessionStorage.clear(); } catch (e) {}
+    location.reload();
+  }
   function db(methode, chemin, corps) {
-    return fetch(DB + chemin + ".json", { method: methode, body: corps === undefined ? undefined : JSON.stringify(corps) })
+    var code = codeFamille();
+    if (!code) { return Promise.reject(new Error("code famille manquant")); }
+    return fetch(DB + "/famille_" + code + chemin + ".json", { method: methode, body: corps === undefined ? undefined : JSON.stringify(corps) })
       .then(function (r) { if (!r.ok) { throw new Error("HTTP " + r.status); } return r.json(); });
   }
   function hash(id, pin) {
@@ -54,7 +75,9 @@
       ".pfLien{background:none;border:0;color:#7fd1c0;font-size:16px;padding:10px}" +
       ".pfBtn{font-size:17px;border:0;border-radius:8px;padding:12px 16px;background:#7fd1c0;color:#16221e;width:100%}" +
       ".pfBtn.alt{background:#2c463e;color:#edefe6}" +
-      ".pfErr{color:#e8573f;min-height:22px;text-align:center}";
+      ".pfErr{color:#e8573f;min-height:22px;text-align:center}" +
+      ".pfIn{width:100%;font-size:18px;padding:13px;border:0;border-radius:8px;background:#edefe6;color:#16221e;box-sizing:border-box}" +
+      ".pfNote{color:#b9c4b8;font-size:14px;line-height:1.45;text-align:center;max-width:360px}";
     document.head.appendChild(s);
   }
   function fermerOverlay() { var o = document.getElementById("pfOver"); if (o) { o.parentNode.removeChild(o); } }
@@ -79,6 +102,64 @@
     b.appendChild(btn);
   }
 
+  // ---- Écran de saisie du code famille ----
+  function ecranCode() {
+    css();
+    var o = overlay();
+    var c = document.createElement("div"); c.className = "pfCentre"; o.appendChild(c);
+    var h = document.createElement("h2"); h.style.margin = "20px 0 0"; h.textContent = "Code famille"; c.appendChild(h);
+    var note = document.createElement("div"); note.className = "pfNote";
+    note.textContent = "Saisis le code secret de ta famille. Il protège vos données et n'est demandé qu'une fois sur cet appareil.";
+    c.appendChild(note);
+    var zone = document.createElement("div"); zone.style.cssText = "width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px"; c.appendChild(zone);
+    var champ = document.createElement("input"); champ.type = "text"; champ.className = "pfIn"; champ.placeholder = "Code famille";
+    champ.setAttribute("autocapitalize", "off"); champ.setAttribute("autocomplete", "off"); champ.setAttribute("autocorrect", "off"); champ.setAttribute("spellcheck", "false");
+    zone.appendChild(champ);
+    var err = document.createElement("div"); err.className = "pfErr"; zone.appendChild(err);
+    var actions = document.createElement("div"); actions.style.cssText = "display:flex;flex-direction:column;gap:10px"; zone.appendChild(actions);
+    function bouton(txt, cls, fn) { var b = document.createElement("button"); b.className = cls; b.textContent = txt; b.onclick = fn; return b; }
+    function terminer(code) { if (memoriserCode(code)) { location.reload(); } else { err.textContent = "Impossible d'enregistrer le code sur cet appareil (stockage bloqué)."; } }
+    function valider() {
+      var code = nettoyerCode(champ.value);
+      if (!codeValide(code)) { err.textContent = "Le code doit faire 16 à 64 caractères : lettres, chiffres, tiret (-) ou tiret bas (_)."; return; }
+      err.style.color = "#b9c4b8"; err.textContent = "Vérification…";
+      // Il n'existe aucun moyen de reconnaître un « mauvais » code : on vérifie seulement que des données existent à cet endroit.
+      fetch(DB + "/famille_" + code + "/profils.json?shallow=true").then(function (r) {
+        if (!r.ok) { throw new Error("HTTP " + r.status); }
+        return r.json();
+      }).then(function (d) {
+        if (d) { terminer(code); return; }
+        err.style.color = "#e8a05a";
+        err.textContent = "Aucune donnée trouvée avec ce code. Vérifie qu'il est identique à celui des autres appareils. Si c'est un tout nouveau code, continue.";
+        actions.innerHTML = "";
+        actions.appendChild(bouton("Corriger le code", "pfBtn alt", function () { err.textContent = ""; actions.innerHTML = ""; actions.appendChild(bouton("Valider", "pfBtn", valider)); champ.focus(); }));
+        actions.appendChild(bouton("Continuer quand même", "pfBtn", function () { terminer(code); }));
+      }).catch(function (e) {
+        err.style.color = "#e8573f";
+        err.textContent = "Vérification impossible (" + (e && e.message ? e.message : "réseau") + "). Vérifie le Wi-Fi, ou que les règles Firebase ont bien été mises à jour.";
+      });
+    }
+    actions.appendChild(bouton("Valider", "pfBtn", valider));
+    champ.onkeydown = function (e) { if (e.key === "Enter") { valider(); } };
+    var gen = bouton("Je n'ai pas encore de code : en générer un", "pfLien", function () {
+      champ.value = genererCode(); err.style.color = "#7fd1c0";
+      err.textContent = "Note bien ce code (gestionnaire de mots de passe, papier) : il faudra le saisir sur chaque appareil.";
+    });
+    c.appendChild(gen);
+  }
+  // Lien de partage : « telephone.html#code=XXXX » enregistre le code puis efface le lien de la barre d'adresse
+  (function () {
+    try {
+      var m = /[#&]code=([^&]+)/.exec(location.hash || "");
+      if (!m) { return; }
+      var c = nettoyerCode(decodeURIComponent(m[1]));
+      if (codeValide(c)) { memoriserCode(c); }
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    } catch (e) {}
+  })();
+  function garde() { if (!codeFamille()) { ecranCode(); } }
+  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", garde); } else { garde(); }
+
   // ---- Choix du profil puis code PIN ----
   function choisir() {
     var o = overlay();
@@ -87,8 +168,10 @@
     chargerListe().then(function (ps) {
       if (!ps.length) {
         var m = document.createElement("p"); m.style.cssText = "text-align:center;color:#b9c4b8";
-        m.textContent = "Aucun profil pour le moment. Crée-les depuis le PC (page admin.html).";
-        g.appendChild(m); return;
+        m.textContent = "Aucun profil trouvé. Crée-les depuis le PC (page admin.html) ou vérifie que le code famille est le bon.";
+        g.appendChild(m);
+        var bc = document.createElement("button"); bc.className = "pfLien"; bc.textContent = "🔑 Changer le code famille"; bc.onclick = changerCode;
+        g.appendChild(bc); return;
       }
       ps.forEach(function (p) {
         var t = document.createElement("button"); t.className = "pfTuile";
@@ -193,6 +276,7 @@
       if (sonOn() && window.Nav && window.Nav.son) { window.Nav.son(); }   // petit aperçu quand on l'active
       menu();
     });
+    bouton("🔑 Changer le code famille", true, changerCode);
     bouton("Changer de profil", true, function () {
       try { localStorage.removeItem(CLE); localStorage.removeItem(CLE + "_nom"); } catch (e) {}
       courant = null; majBarre(); choisir();
@@ -202,6 +286,7 @@
 
   // ---- Démarrage ----
   function init() {
+    if (!codeFamille()) { return; }   // l'écran « Code famille » est affiché à la place
     css(); majBarre();
     var id = null, nom = null;
     try { id = localStorage.getItem(CLE); nom = localStorage.getItem(CLE + "_nom"); } catch (e) {}
@@ -230,5 +315,5 @@
     return store || lienIos || web;
   }
 
-  window.Profil = { init: init, db: db, hash: hash, avatarEl: avatarEl, liste: chargerListe, courant: function () { return courant; }, lienRaccourci: lienRaccourci };
+  window.Profil = { init: init, db: db, hash: hash, avatarEl: avatarEl, liste: chargerListe, courant: function () { return courant; }, lienRaccourci: lienRaccourci, codeFamille: codeFamille, changerCode: changerCode };
 })();

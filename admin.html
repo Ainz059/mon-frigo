@@ -68,6 +68,9 @@ input{font-size:16px;padding:10px;border:0;border-radius:6px;background:var(--tx
       <button class="alt" id="chgAdmin">Changer le code administrateur</button>
     </div>
   </div>
+  <div style="text-align:center;margin:34px 0 10px">
+    <button class="alt" id="chgCode" style="opacity:.55;font-size:13px;padding:7px 12px">🔑 Changer le code famille</button>
+  </div>
 </div>
 
 <script src="profil.js"></script>
@@ -75,6 +78,7 @@ input{font-size:16px;padding:10px;border:0;border-radius:6px;background:var(--tx
 const $ = (id) => document.getElementById(id);
 
 async function demarrer() {
+  if (!Profil.codeFamille()) { return; }   // l'écran « Code famille » est affiché à la place
   const porte = $("porte");
   let h;
   try { h = await Profil.db("GET", "/profils/admin/h"); }
@@ -193,6 +197,7 @@ $("rAdd").onclick = async function () {
     m.className = "ok"; m.textContent = nom + " ajouté."; afficherRacc();
   } catch (e) { m.textContent = "Enregistrement impossible."; }
 };
+$("chgCode").onclick = function () { Profil.changerCode(); };
 demarrer();
 </script>
 </body>

@@ -116,16 +116,12 @@ li span.q{color:var(--tom);font-weight:bold}
 <script src="repas.js"></script>
 <script src="push.js"></script>
 <script>
-const DB = "https://mon-frigo-e5fa5-default-rtdb.europe-west1.firebasedatabase.app";
 const $ = (id) => document.getElementById(id);
 let busy = false, scanner = null, enMarche = false, produitConfirme = null, qteAjout = 1;
 let dernier = { code: "", t: 0 }, stock = {}, codeEnCours = "";
 
-async function db(methode, chemin, corps) {
-  const r = await fetch(DB + chemin + ".json", { method: methode, body: corps === undefined ? undefined : JSON.stringify(corps) });
-  if (!r.ok) { throw new Error("HTTP " + r.status); }
-  return r.json();
-}
+// Toutes les données passent par Profil.db, qui les range sous le nœud secret du code famille.
+async function db(methode, chemin, corps) { return Profil.db(methode, chemin, corps); }
 function message(texte, type) {
   const m = $("msg"); m.textContent = texte; m.className = type;
   try { if (navigator.vibrate) { navigator.vibrate(type === "ok" ? 80 : [80, 60, 80]); } } catch (e) {}

@@ -35,3 +35,10 @@ La base ne contient que des noms de produits, des quantités et des tâches.
 ## Mettre à jour le site
 Modifier le fichier, puis l'envoyer sur GitHub (commit + push).
 Le site est mis à jour sur GitHub Pages au bout de quelques minutes.
+
+## Sécurité : code famille
+Toutes les données sont rangées dans la base Firebase sous un nœud secret `famille_<code>` (le code n'est jamais écrit dans GitHub).
+- Chaque appareil demande le « Code famille » une seule fois (page admin, téléphones, tablette) et le garde en mémoire.
+- Lien de partage pratique : `telephone.html#code=VOTRECODE` (le code est enregistré puis effacé de la barre d'adresse).
+- Scripts Google : le code se met dans Paramètres du projet > Propriétés du script > `CODE_FAMILLE`.
+- `migration-firebase.gs` sert une seule fois à copier les anciennes données ; à supprimer ensuite.
