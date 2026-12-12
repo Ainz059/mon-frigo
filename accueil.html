@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>window.MF_SANS_BARRE = true;</script>
+<script src="mobile.js"></script>
+<script src="juice.js"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16221e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon Frigo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Mon Frigo - Accueil</title>
+<style>
+:root{--bg:#16221e;--card:#1f322c;--line:#2c463e;--txt:#edefe6;--mute:#b9c4b8;--mint:#7fd1c0;--lilas:#c58be0;--tom:#e8573f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Arial,Helvetica,sans-serif;font-size:16px}
+body{padding:max(12px,env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
+h1{font-family:Georgia,serif;font-weight:normal;font-size:30px;color:var(--mint);margin:6px 0 2px}
+.mute{color:var(--mute);font-size:14px;line-height:1.4}
+a{color:var(--mint)}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px}
+button{font-size:17px;border:0;border-radius:8px;padding:12px 14px;background:var(--mint);color:var(--bg)}
+.tuile{display:flex;align-items:center;gap:16px;min-height:130px;text-decoration:none;color:var(--txt);border:2px solid transparent;transition:transform .12s ease,border-color .2s}
+.tuile:active{transform:scale(.97)}
+.tuile.frigo{border-color:rgba(127,209,192,.45)}
+.tuile.linge{border-color:rgba(197,139,224,.45)}
+.tuile .ico{font-size:52px;line-height:1;flex:none;width:76px;height:76px;border-radius:20px;display:flex;align-items:center;justify-content:center}
+.tuile.frigo .ico{background:rgba(127,209,192,.16)}
+.tuile.linge .ico{background:rgba(197,139,224,.16)}
+.tuile .tx{flex:1}
+.tuile b{display:block;font-family:Georgia,serif;font-weight:normal;font-size:26px}
+.tuile.frigo b{color:var(--mint)}.tuile.linge b{color:var(--lilas)}
+.tuile small{display:block;color:var(--mute);font-size:14px;margin-top:6px;line-height:1.35}
+.tuile .fl{font-size:30px;color:var(--mute)}
+</style>
+</head>
+<body>
+<h1 id="salut">Bienvenue</h1>
+<div class="mute" id="date" style="margin-bottom:18px"></div>
+
+<div class="card" id="installCarte" style="display:none">
+  <b style="font-family:Georgia,serif;font-weight:normal;font-size:18px;color:var(--mint)">Installer l'application</b>
+  <div class="mute" style="margin:6px 0 10px">Ajoute Mon Frigo à l'écran d'accueil pour l'ouvrir comme une application.</div>
+  <button id="installBtn" style="width:100%">Installer Mon Frigo</button>
+  <div id="installAide" class="mute" style="display:none;margin-top:10px;line-height:1.5"></div>
+</div>
+
+<a class="card tuile frigo" href="telephone.html">
+  <span class="ico">🧊</span>
+  <span class="tx"><b>Mon Frigo</b><small id="resFrigo">Stock, courses, tâches et repas</small></span>
+  <span class="fl">›</span>
+</a>
+
+<a class="card tuile linge" href="linge.html">
+  <span class="ico">👕</span>
+  <span class="tx"><b>Mon Linge</b><small id="resLinge">Scanner une étiquette et choisir le panier</small></span>
+  <span class="fl">›</span>
+</a>
+
+<script src="profil.js"></script>
+<script src="nav.js"></script>
+<script src="push.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+
+// ---------- Salutation ----------
+const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+function salut() {
+  const h = new Date().getHours(), me = window.Profil.courant();
+  let nom = me ? me.nom : "";
+  if (!nom) { try { nom = localStorage.getItem("frigo_profil_nom") || ""; } catch (e) {} }
+  const mot = h < 5 ? "Bonne nuit" : (h < 12 ? "Bonjour" : (h < 18 ? "Bon après-midi" : "Bonsoir"));
+  $("salut").textContent = mot + (nom ? " " + nom : "");
+  const d = new Date();
+  $("date").textContent = (JOURS[d.getDay()] + " " + d.getDate() + " " + MOIS[d.getMonth()]).replace(/^./, function (c) { return c.toUpperCase(); });
+}
+salut(); setInterval(salut, 2000);
+
+// ---------- Petits résumés sous chaque bouton ----------
+async function resumes() {
+  try {
+    const stock = (await Profil.db("GET", "/frigo/stock")) || {};
+    const n = Object.keys(stock).filter(function (k) { return stock[k] && stock[k].qte < stock[k].min; }).length;
+    $("resFrigo").textContent = n ? n + (n > 1 ? " produits à acheter" : " produit à acheter") : "Tout est en stock";
+  } catch (e) {}
+  try {
+    const p = (await Profil.db("GET", "/linge/paniers")) || {};
+    const total = Object.keys(p).reduce(function (s, k) { return s + (Number(p[k]) || 0); }, 0);
+    $("resLinge").textContent = total ? total + (total > 1 ? " pièces dans les paniers" : " pièce dans les paniers") : "Scanner une étiquette et choisir le panier";
+  } catch (e) {}
+}
+resumes(); setInterval(resumes, 30000);
+
+// ---------- Installation comme application ----------
+let invite = null;
+const dejaInstallee = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const estIPhone = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+if (!dejaInstallee) { $("installCarte").style.display = "block"; }
+window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); invite = e; });
+window.addEventListener("appinstalled", function () { invite = null; $("installCarte").style.display = "none"; });
+$("installBtn").onclick = async function () {
+  const aide = $("installAide");
+  if (invite) {
+    invite.prompt();
+    try { const choix = await invite.userChoice; if (choix.outcome === "accepted") { $("installCarte").style.display = "none"; } } catch (e) {}
+    invite = null; return;
+  }
+  aide.style.display = "block";
+  aide.textContent = estIPhone
+    ? "Sur iPhone : ouvre cette page dans Safari, appuie sur le bouton Partager (carré avec une flèche), puis sur « Sur l'écran d'accueil »."
+    : "Sur Android : ouvre cette page dans Chrome, appuie sur les trois points en haut à droite, puis sur « Installer l'application » (ou « Ajouter à l'écran d'accueil »).";
+};
+
+Profil.init();
+if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
+</script>
+</body>
+</html>

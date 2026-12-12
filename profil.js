@@ -100,6 +100,11 @@
     btn.appendChild(document.createTextNode(courant.nom));
     btn.onclick = menu;
     b.appendChild(btn);
+    if (!/accueil\.html$/.test(location.pathname)) {
+      var h = document.createElement("a"); h.href = "accueil.html"; h.textContent = "🏠"; h.setAttribute("aria-label", "Accueil");
+      h.style.cssText = "margin-left:10px;font-size:22px;text-decoration:none;background:#1f322c;border-radius:24px;width:44px;height:44px;display:flex;align-items:center;justify-content:center";
+      b.appendChild(h);
+    }
   }
 
   // ---- Écran de saisie du code famille ----

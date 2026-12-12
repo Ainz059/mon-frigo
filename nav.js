@@ -181,6 +181,8 @@
   }
 
   function init() {
+    // Pages sans barre du bas (accueil, Mon Linge) : on garde seulement la surveillance des nouveautés (son).
+    if (window.MF_SANS_BARRE) { charger(); setInterval(charger, 10000); return; }
     css();
     var page = location.pathname.split("/").pop() || "telephone.html";
     var items = [["telephone.html", "📷", "Scan"], ["frigo.html", "🧊", "Frigo"], [null, "🗓", "Semaine"], ["courses.html", "🛒", "Courses"], ["notifier.html", "🔔", "Notifier"]];

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>window.MF_SANS_BARRE = true;</script>
+<script src="mobile.js"></script>
+<script src="juice.js"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16221e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon Frigo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Mon Frigo - Mon Linge</title>
+<style>
+:root{--bg:#16221e;--card:#1f322c;--line:#2c463e;--txt:#edefe6;--mute:#b9c4b8;--mint:#7fd1c0;--lilas:#c58be0;--tom:#e8573f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Arial,Helvetica,sans-serif;font-size:16px}
+body{padding:max(12px,env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom))}
+h1,h2{font-family:Georgia,serif;font-weight:normal;margin:0}
+h1{font-size:28px;color:var(--lilas);margin-bottom:4px}
+h2{font-size:18px;color:var(--lilas);margin-bottom:10px}
+.mute{color:var(--mute);font-size:14px;line-height:1.4}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
+button{font-size:17px;border:0;border-radius:8px;padding:12px 14px;background:var(--lilas);color:var(--bg)}
+button.alt{background:var(--line);color:var(--txt)}
+button:disabled{opacity:.45}
+.gros{width:100%;padding:16px 14px;font-size:18px}
+.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
+
+/* Paniers numérotés */
+.paniers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.panier{--c:#7fd1c0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:96px;padding:8px 4px;
+  background:#16221e;color:var(--txt);border:2px solid var(--c);border-radius:14px}
+.panier .num{font-family:Georgia,serif;font-size:36px;line-height:1;color:var(--c)}
+.panier .nbp{font-size:12px;color:var(--mute)}
+.panier.sel{background:var(--c);}
+.panier.sel .num,.panier.sel .nbp{color:#16221e}
+@keyframes jPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.0)}50%{box-shadow:0 0 0 6px rgba(255,255,255,.16)}}
+.paniers.attend .panier{animation:jPulse 1.2s ease-in-out infinite}
+#detail{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:none}
+#detail b{font-family:Georgia,serif;font-weight:normal;font-size:20px}
+
+/* Scanner */
+video,canvas{width:100%;height:auto;display:block;border-radius:8px;background:#0f1815}
+#zoneCamera,#zonePhoto{display:none;margin-top:12px}
+.etiquette{border:2px dashed var(--line);border-radius:8px;padding:18px 12px;text-align:center;color:var(--mute);font-size:14px}
+
+/* Résultat */
+.resultat{display:flex;align-items:center;gap:14px}
+.rond{flex:none;width:64px;height:64px;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-size:30px;color:var(--mute)}
+
+#msg{display:none;margin-top:12px;padding:12px;border-radius:6px;background:var(--line)}
+#msg.ok{display:block;border-left:5px solid var(--lilas)}#msg.err{display:block;border-left:5px solid var(--tom)}
+</style>
+</head>
+<body>
+<h1>Mon Linge</h1>
+<div class="mute" style="margin-bottom:14px">Scanne l'étiquette d'un vêtement sale pour savoir dans quel panier le mettre.</div>
+
+<div class="card">
+  <h2>Paniers</h2>
+  <div class="paniers" id="paniers"></div>
+  <div class="mute" id="aidePaniers" style="margin-top:10px">Touche un panier pour voir son contenu.</div>
+  <div id="detail">
+    <div style="display:flex;align-items:baseline;justify-content:space-between"><b id="dTitre"></b><span class="mute" id="dNb"></span></div>
+    <div class="row">
+      <button id="dMoins" class="alt">− 1 pièce</button>
+      <button id="dPlus">+ 1 pièce</button>
+    </div>
+    <div class="row"><button id="dVider" class="alt">Vider le panier</button></div>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <h2>Étiquette de lavage</h2>
+  <div class="etiquette" id="vide">Aucune étiquette scannée pour le moment.</div>
+  <div id="zoneCamera">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="row"><button id="capter">⏺ Capturer</button><button id="annulerCam" class="alt">Annuler</button></div>
+  </div>
+  <div id="zonePhoto">
+    <canvas id="photo"></canvas>
+    <div class="row"><button id="effacer" class="alt">Effacer la photo</button></div>
+  </div>
+  <div style="margin-top:12px">
+    <button id="scan" class="gros">📷 Scanner l'étiquette</button>
+    <input type="file" id="fichier" accept="image/*" style="display:none">
+    <button id="galerie" class="gros alt" style="margin-top:10px">🖼️ Utiliser une image de la galerie</button>
+  </div>
+  <div class="mute" style="margin-top:10px">Avec « Scanner », rien n'est enregistré dans ta galerie : la photo reste dans l'application et disparaît quand tu l'effaces ou quittes la page.</div>
+</div>
+
+<div class="card">
+  <h2>Panier conseillé</h2>
+  <div class="resultat">
+    <div class="rond" id="rond">?</div>
+    <div>
+      <div id="resTitre"><b>À venir</b></div>
+      <div class="mute" id="resTexte" style="margin-top:4px">L'analyse des symboles de l'étiquette sera ajoutée à l'étape suivante.</div>
+    </div>
+  </div>
+  <button id="analyser" class="gros alt" style="margin-top:12px" disabled>🔍 Analyser l'étiquette (bientôt)</button>
+</div>
+
+<script src="profil.js"></script>
+<script src="nav.js"></script>
+<script src="push.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+
+// Paniers : numéro et couleur. Les noms et les règles de tri seront définis à l'étape suivante.
+const NB_PANIERS = 4;
+const COULEURS = ["#7fd1c0", "#e8a05a", "#c58be0", "#6fa8e8", "#e86f8f", "#9cc56b"];
+let compte = {}, choisi = null, photoPrete = false, flux = null;
+
+function message(t, c) { const m = $("msg"); m.textContent = t; m.className = c; }
+function nb(n) { return Number(compte["p" + n]) || 0; }
+function pieces(v) { return v + (v > 1 ? " pièces" : " pièce"); }
+
+// ---------- Données (partagées entre les appareils de la famille) ----------
+async function charger() {
+  try { compte = (await Profil.db("GET", "/linge/paniers")) || {}; dessiner(); }
+  catch (e) { dessiner(); }
+}
+async function ecrire(n, valeur) {
+  valeur = Math.max(0, valeur);
+  compte["p" + n] = valeur; dessiner();
+  try { await Profil.db("PUT", "/linge/paniers/p" + n, valeur); }
+  catch (e) { message("Hors ligne : le changement n'est pas enregistré.", "err"); }
+}
+
+// ---------- Paniers ----------
+function dessiner() {
+  const zone = $("paniers"); zone.innerHTML = "";
+  zone.className = "paniers" + (photoPrete ? " attend" : "");
+  for (let n = 1; n <= NB_PANIERS; n++) {
+    const b = document.createElement("button");
+    b.className = "panier" + (choisi === n ? " sel" : "");
+    b.style.setProperty("--c", COULEURS[(n - 1) % COULEURS.length]);
+    const num = document.createElement("span"); num.className = "num"; num.textContent = String(n);
+    const c = document.createElement("span"); c.className = "nbp"; c.textContent = pieces(nb(n));
+    b.appendChild(num); b.appendChild(c);
+    b.onclick = function () { toucher(n); };
+    zone.appendChild(b);
+  }
+  $("aidePaniers").textContent = photoPrete ? "Touche le panier où tu mets cette pièce." : "Touche un panier pour voir son contenu.";
+  const d = $("detail");
+  if (choisi && !photoPrete) {
+    d.style.display = "block";
+    $("dTitre").textContent = "Panier " + choisi; $("dNb").textContent = pieces(nb(choisi));
+  } else { d.style.display = "none"; }
+}
+function toucher(n) {
+  if (photoPrete) {
+    ecrire(n, nb(n) + 1);
+    message("Pièce ajoutée au panier " + n + ".", "ok");
+    choisi = n; effacerPhoto(); return;
+  }
+  choisi = (choisi === n) ? null : n; $("msg").className = ""; dessiner();
+}
+$("dPlus").onclick = function () { if (choisi) { ecrire(choisi, nb(choisi) + 1); } };
+$("dMoins").onclick = function () { if (choisi) { ecrire(choisi, nb(choisi) - 1); } };
+$("dVider").onclick = function () {
+  if (choisi && confirm("Vider le panier " + choisi + " ?")) { ecrire(choisi, 0); message("Panier " + choisi + " vidé.", "ok"); }
+};
+
+// ---------- Photo de l'étiquette (en mémoire : rien n'est écrit dans la galerie) ----------
+function afficherPhoto(source, w, h) {
+  const cv = $("photo"), e = Math.min(1, 1000 / w);
+  cv.width = Math.round(w * e); cv.height = Math.round(h * e);
+  cv.getContext("2d").drawImage(source, 0, 0, cv.width, cv.height);
+  $("vide").style.display = "none"; $("zonePhoto").style.display = "block";
+  photoPrete = true; choisi = null; $("msg").className = "";
+  $("resTitre").innerHTML = ""; const b = document.createElement("b"); b.textContent = "Étiquette capturée"; $("resTitre").appendChild(b);
+  $("resTexte").textContent = "L'analyse automatique arrive bientôt. En attendant, regarde les symboles et choisis toi-même le panier ci-dessus.";
+  dessiner(); $("paniers").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+function effacerPhoto() {
+  photoPrete = false;
+  const cv = $("photo"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); cv.width = 1; cv.height = 1;
+  $("zonePhoto").style.display = "none"; $("vide").style.display = "block";
+  $("resTitre").innerHTML = ""; const b = document.createElement("b"); b.textContent = "À venir"; $("resTitre").appendChild(b);
+  $("resTexte").textContent = "L'analyse des symboles de l'étiquette sera ajoutée à l'étape suivante.";
+  dessiner();
+}
+$("effacer").onclick = effacerPhoto;
+
+function arreterCamera() {
+  if (flux) { flux.getTracks().forEach(function (t) { t.stop(); }); flux = null; }
+  $("zoneCamera").style.display = "none";
+}
+$("scan").onclick = async function () {
+  $("msg").className = "";
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { message("Caméra indisponible sur cet appareil.", "err"); return; }
+  try {
+    flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false });
+    const v = $("video"); v.srcObject = flux; await v.play();
+    $("vide").style.display = "none"; $("zonePhoto").style.display = "none"; $("zoneCamera").style.display = "block";
+    $("zoneCamera").scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (e) { arreterCamera(); message("Caméra refusée ou impossible : autorise l'accès dans le navigateur.", "err"); }
+};
+$("capter").onclick = function () {
+  const v = $("video");
+  if (!v.videoWidth) { return; }
+  const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext("2d").drawImage(v, 0, 0);
+  arreterCamera(); afficherPhoto(c, c.width, c.height);
+};
+$("annulerCam").onclick = function () { arreterCamera(); if (!photoPrete) { $("vide").style.display = "block"; } };
+window.addEventListener("pagehide", arreterCamera);
+
+$("galerie").onclick = function () { $("fichier").click(); };
+$("fichier").onchange = function (e) {
+  const f = e.target.files && e.target.files[0];
+  if (!f) { return; }
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = function () { afficherPhoto(im, im.width, im.height); URL.revokeObjectURL(url); };
+  im.onerror = function () { message("Image illisible. Essaie une autre image.", "err"); };
+  im.src = url;
+};
+
+Profil.init(); charger(); setInterval(charger, 20000);
+if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
+</script>
+</body>
+</html>
