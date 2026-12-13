@@ -262,6 +262,9 @@ $("ajout").onclick = async function () {
     if (meta) {
       const texte = String(meta.title || meta.text || "").replace(/https?:\/\/\S+/g, "").trim();
       if (texte && !$("nom").value) { $("nom").value = texte.slice(0, 90); }
+      // Un lien (sans image) partagé depuis Marmiton, Facebook… : on propose de l'enregistrer comme recette
+      const lien = meta.url || ((String(meta.text || "") + " " + String(meta.title || "")).match(/https?:\/\/\S+/) || [""])[0];
+      if (lien && !i && window.Repas && window.Repas.ouvrirRecettes) { window.Repas.ouvrirRecettes({ url: lien, titre: texte }); }
     }
     await c.delete(cleMeta); await c.delete(cleImage);
   } catch (e) {}

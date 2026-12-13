@@ -15,6 +15,7 @@ synchronisés entre la tablette et les téléphones grâce à Firebase Realtime 
 - `juice.js` : animations et retours tactiles (écran d'accueil, transitions, confettis). Désactivable : Juice.off().
 - `mobile.js` : corrige l'affichage quand Chrome est resté en « Version pour ordinateur » sur un téléphone.
 - `repas.js` : planning des repas, plats enregistrés et idées de recettes (volet Semaine).
+- Recettes enregistrées (liens Marmiton, Facebook…) : stockées dans la base sous `/recettes` (hors de `/frigo`, pour ne pas alourdir la tablette) ; gérées par `repas.js`.
 - `recettes.js` : base de recettes simples (modifiable).
 - `son-notification.m4a` : son joué à l'arrivée d'une tâche ou d'un événement (application ouverte, tablette).
 - `nav.js` : barre du bas et volet « Cette semaine » des téléphones.
