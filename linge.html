@@ -56,6 +56,11 @@ video,canvas{width:100%;height:auto;display:block;border-radius:8px;background:#
 #msg{display:none;margin-top:12px;padding:12px;border-radius:6px;background:var(--line)}
 #msg.ok{display:block;border-left:5px solid var(--lilas)}#msg.err{display:block;border-left:5px solid var(--tom)}
 </style>
+<style>
+/* Pas de barre « Mon Frigo » ici, même si un ancien nav.js est encore en mémoire sur le téléphone */
+#nvBar,#nvFeuille,#nvVoile{display:none !important}
+html body{padding-bottom:calc(24px + env(safe-area-inset-bottom)) !important}
+</style>
 </head>
 <body>
 <h1>Mon Linge</h1>
@@ -108,7 +113,7 @@ video,canvas{width:100%;height:auto;display:block;border-radius:8px;background:#
 </div>
 
 <script src="profil.js"></script>
-<script src="nav.js"></script>
+<script src="nav.js?v=3"></script>
 <script src="push.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
