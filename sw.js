@@ -16,7 +16,7 @@ self.addEventListener("notificationclick", function (e) {
 
 try { importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js"); } catch (e) {}
 
-var CACHE = "mon-frigo-v4";
+var CACHE = "mon-frigo-v5";
 var PARTAGE = "mon-frigo-partage";
 
 self.addEventListener("install", function (e) { self.skipWaiting(); });
@@ -51,8 +51,10 @@ self.addEventListener("fetch", function (e) {
 
   if (req.method !== "GET" || url.origin !== self.location.origin) { return; }
   if (req.headers.has("range")) { return; }   // lecture du son : le navigateur gère lui-même les morceaux
+  // « no-cache » : le navigateur redemande toujours au site si le fichier a changé (réponse très légère s'il est identique).
+  // Ainsi une mise à jour envoyée sur GitHub apparaît à l'ouverture suivante, sans attendre la fin du cache (jusqu'à 10 min).
   e.respondWith(
-    fetch(req).then(function (rep) {
+    fetch(req, { cache: "no-cache" }).then(function (rep) {
       if (rep.status === 200) {
         var copie = rep.clone();
         caches.open(CACHE).then(function (c) { c.put(req, copie); });
