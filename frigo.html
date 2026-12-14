@@ -31,6 +31,7 @@ input{width:100%;font-size:17px;padding:11px;border:0;border-radius:6px;backgrou
 .qte{min-width:30px;text-align:center;font-size:21px}.low .qte{color:var(--tom);font-weight:bold}
 button{border:0;border-radius:8px;width:46px;height:44px;font-size:22px;background:var(--mint);color:var(--bg)}
 button.alt{background:var(--line);color:var(--txt)}
+button.sup{width:40px;padding:0;font-size:18px;background:transparent;border:1px solid var(--line);color:var(--tom)}
 .mute{color:var(--mute);font-size:14px;padding:10px 0}
 #msg{font-size:13px;color:var(--tom);min-height:18px;margin-top:6px}
 button.large{width:100%;height:auto;padding:13px;font-size:16px}
@@ -73,6 +74,25 @@ async function charger() {
   catch (e) { $("msg").textContent = "Hors ligne : données peut-être non à jour."; }
   dessiner();
 }
+// Supprime un produit du stock pour de bon (il ne sera donc plus « à acheter »), avec ses codes-barres enregistrés.
+async function supprimer(id, p) {
+  if (!confirm("Supprimer « " + p.nom + " » du frigo ?\n\nIl disparaîtra du stock et de la liste « À acheter ». Pour le remettre, il faudra le ré-ajouter.")) { return; }
+  occupe++;
+  delete stock[id]; dessiner();
+  try {
+    await Profil.db("DELETE", "/frigo/stock/" + id);
+  } catch (e) {
+    stock[id] = p; occupe--; dessiner();
+    info("Suppression impossible : vérifie la connexion.", false); return;
+  }
+  try {   // ménage : les codes-barres qui menaient à ce produit n'ont plus de raison d'exister
+    const codes = (await Profil.db("GET", "/frigo/codes")) || {};
+    await Promise.all(Object.keys(codes).filter(function (c) { return codes[c] === id; })
+      .map(function (c) { return Profil.db("DELETE", "/frigo/codes/" + c); }));
+  } catch (e) {}
+  occupe--;
+  info("« " + p.nom + " » supprimé du frigo.", true);
+}
 function ligne(id, p, bas) {
   const r = document.createElement("div"); r.className = "row" + (bas ? " low" : "");
   const n = document.createElement("div"); n.className = "nom"; n.textContent = p.nom;
@@ -97,6 +117,10 @@ function ligne(id, p, bas) {
     return b;
   }
   const q = document.createElement("div"); q.className = "qte"; q.textContent = p.qte;
+  const sup = document.createElement("button"); sup.className = "sup"; sup.textContent = "🗑";
+  sup.title = "Supprimer du frigo"; sup.setAttribute("aria-label", "Supprimer " + p.nom + " du frigo");
+  sup.onclick = function () { supprimer(id, p); };
+  r.appendChild(sup);
   r.appendChild(bouton("−", true, -1)); r.appendChild(q); r.appendChild(bouton("+", false, 1));
   return r;
 }
