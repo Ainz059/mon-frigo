@@ -20,41 +20,70 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Arial,Helvetica,sans-serif;font-size:16px}
 body{padding:max(12px,env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom))}
-h1,h2{font-family:Georgia,serif;font-weight:normal;margin:0}
+h1,h2,h3{font-family:Georgia,serif;font-weight:normal;margin:0}
 h1{font-size:28px;color:var(--lilas);margin-bottom:4px}
 h2{font-size:18px;color:var(--lilas);margin-bottom:10px}
 .mute{color:var(--mute);font-size:14px;line-height:1.4}
 .card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
-button{font-size:17px;border:0;border-radius:8px;padding:12px 14px;background:var(--lilas);color:var(--bg)}
+button{font-size:16px;border:0;border-radius:8px;padding:12px 14px;background:var(--lilas);color:var(--bg)}
 button.alt{background:var(--line);color:var(--txt)}
-button:disabled{opacity:.45}
-.gros{width:100%;padding:16px 14px;font-size:18px}
+button:disabled{opacity:.4}
+.gros{width:100%;padding:16px 14px;font-size:18px;margin-bottom:12px}
 .row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
+input[type=number]{width:100%;font-size:17px;padding:11px;border:0;border-radius:6px;background:var(--txt);color:var(--bg)}
 
-/* Paniers numérotés */
-.paniers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.panier{--c:#7fd1c0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:96px;padding:8px 4px;
-  background:#16221e;color:var(--txt);border:2px solid var(--c);border-radius:14px}
-.panier .num{font-family:Georgia,serif;font-size:36px;line-height:1;color:var(--c)}
-.panier .nbp{font-size:12px;color:var(--mute)}
-.panier.sel{background:var(--c);}
-.panier.sel .num,.panier.sel .nbp{color:#16221e}
-@keyframes jPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.0)}50%{box-shadow:0 0 0 6px rgba(255,255,255,.16)}}
-.paniers.attend .panier{animation:jPulse 1.2s ease-in-out infinite}
-#detail{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:none}
-#detail b{font-family:Georgia,serif;font-weight:normal;font-size:20px}
+/* Paniers */
+.paniers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pcard{--c:#7fd1c0;background:#16221e;border:2px solid var(--c);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.pcard.plein{box-shadow:0 0 0 3px rgba(232,87,63,.55)}
+.ptete{display:flex;align-items:center;gap:8px}
+.pnum{flex:none;width:30px;height:30px;border-radius:50%;background:var(--c);color:#16221e;font-family:Georgia,serif;font-size:18px;display:flex;align-items:center;justify-content:center}
+.ptete b{font-family:Georgia,serif;font-weight:normal;font-size:15px;line-height:1.15}
+.pcont{font-size:11px;color:var(--mute);line-height:1.3;min-height:28px}
+.jauge{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.jauge i{display:block;height:100%;background:var(--c);border-radius:5px;transition:width .35s ease}
+.pcard.plein .jauge i{background:var(--tom)}
+.cpt{font-size:13px;color:var(--txt)}
+.pbtn{display:flex;gap:6px}.pbtn button{flex:1;padding:9px 0;font-size:20px;background:var(--line);color:var(--txt)}
+.badge{display:none;background:var(--tom);color:#fff;border-radius:6px;padding:6px 8px;font-size:12px;font-weight:bold;line-height:1.25;text-align:center}
+.pcard.plein .badge{display:block}
+.lancer{padding:9px 6px;font-size:14px;background:var(--c);color:#16221e}
+.pcard.plein .lancer{background:var(--tom);color:#fff}
 
-/* Scanner */
-video,canvas{width:100%;height:auto;display:block;border-radius:8px;background:#0f1815}
-#zoneCamera,#zonePhoto{display:none;margin-top:12px}
-.etiquette{border:2px dashed var(--line);border-radius:8px;padding:18px 12px;text-align:center;color:var(--mute);font-size:14px}
-
-/* Résultat */
-.resultat{display:flex;align-items:center;gap:14px}
-.rond{flex:none;width:64px;height:64px;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-size:30px;color:var(--mute)}
+/* Machine en cours */
+#machine .bandeau{border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#2a2340;border:2px solid var(--lilas)}
+#machine .bandeau.fini{background:#1c3a2d;border-color:var(--mint)}
+#machine b{font-family:Georgia,serif;font-weight:normal;font-size:18px}
+.reste{font-family:Georgia,serif;font-size:30px;color:var(--lilas);margin:4px 0}
+.fini .reste{color:var(--mint)}
 
 #msg{display:none;margin-top:12px;padding:12px;border-radius:6px;background:var(--line)}
 #msg.ok{display:block;border-left:5px solid var(--lilas)}#msg.err{display:block;border-left:5px solid var(--tom)}
+
+/* Fenêtres (assistant et guide) */
+.lgModal{position:fixed;inset:0;z-index:900;background:#16221e;color:var(--txt);display:flex;flex-direction:column}
+.lgTete{display:flex;align-items:center;gap:8px;padding:max(12px,env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid var(--line)}
+.lgTete b{flex:1;font-family:Georgia,serif;font-weight:normal;font-size:20px;color:var(--lilas)}
+.lgCorps{flex:1;overflow:auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom))}
+.lbl{font-size:13px;color:var(--mute);margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:none;color:var(--txt);border-radius:22px;padding:10px 14px;font-size:15px}
+.chip.on{border-color:var(--lilas);background:#2a2340;color:var(--lilas)}
+.resultat{border:2px solid var(--c,#7fd1c0);border-radius:14px;padding:14px;margin-top:16px;background:#1b2a25}
+.resultat .grand{font-family:Georgia,serif;font-size:44px;line-height:1;color:var(--c,#7fd1c0)}
+.progres{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 14px}.progres i{display:block;height:100%;background:var(--lilas);transition:width .3s ease}
+.case{display:flex;gap:12px;align-items:flex-start;padding:12px;border:2px solid var(--line);border-radius:10px;margin-bottom:10px;font-size:16px;line-height:1.35}
+.case input{flex:none;width:26px;height:26px;margin:0}
+.case.coche{border-color:var(--lilas);background:#241f36}
+.alerte{background:#3a1f1c;border-left:5px solid var(--tom);border-radius:6px;padding:10px;margin-bottom:10px;font-size:15px;line-height:1.4}
+.info{background:#2c463e;border-left:5px solid var(--mint);border-radius:6px;padding:10px;margin-bottom:10px;font-size:15px;line-height:1.4}
+
+/* Photos : cadre « Photo à ajouter » tant que le fichier n'existe pas */
+.photo{margin:0 0 12px}
+.photo img{width:100%;height:auto;border-radius:10px;display:none}
+.phAjouter{border:2px dashed var(--line);border-radius:10px;padding:22px 12px;text-align:center;color:var(--mute);font-size:13px;line-height:1.4;display:flex;align-items:center;justify-content:center;min-height:90px}
+.photo figcaption{font-size:12px;color:var(--mute);margin-top:4px;text-align:center}
+video{width:100%;height:auto;display:block;border-radius:8px;background:#0f1815}
 </style>
 <style>
 /* Pas de barre « Mon Frigo » ici, même si un ancien nav.js est encore en mémoire sur le téléphone */
@@ -64,52 +93,25 @@ html body{padding-bottom:calc(24px + env(safe-area-inset-bottom)) !important}
 </head>
 <body>
 <h1>Mon Linge</h1>
-<div class="mute" style="margin-bottom:14px">Scanne l'étiquette d'un vêtement sale pour savoir dans quel panier le mettre.</div>
+<div class="mute" style="margin-bottom:14px">Trie le linge, vois quand lancer une machine, et suis le guide pas à pas : personne ne peut se tromper.</div>
+
+<div id="machine"></div>
 
 <div class="card">
-  <h2>Paniers</h2>
+  <h2>Les 6 paniers</h2>
   <div class="paniers" id="paniers"></div>
-  <div class="mute" id="aidePaniers" style="margin-top:10px">Touche un panier pour voir son contenu.</div>
-  <div id="detail">
-    <div style="display:flex;align-items:baseline;justify-content:space-between"><b id="dTitre"></b><span class="mute" id="dNb"></span></div>
-    <div class="row">
-      <button id="dMoins" class="alt">− 1 pièce</button>
-      <button id="dPlus">+ 1 pièce</button>
-    </div>
-    <div class="row"><button id="dVider" class="alt">Vider le panier</button></div>
-  </div>
   <div id="msg"></div>
 </div>
 
-<div class="card">
-  <h2>Étiquette de lavage</h2>
-  <div class="etiquette" id="vide">Aucune étiquette scannée pour le moment.</div>
-  <div id="zoneCamera">
-    <video id="video" playsinline muted autoplay></video>
-    <div class="row"><button id="capter">⏺ Capturer</button><button id="annulerCam" class="alt">Annuler</button></div>
-  </div>
-  <div id="zonePhoto">
-    <canvas id="photo"></canvas>
-    <div class="row"><button id="effacer" class="alt">Effacer la photo</button></div>
-  </div>
-  <div style="margin-top:12px">
-    <button id="scan" class="gros">📷 Scanner l'étiquette</button>
-    <input type="file" id="fichier" accept="image/*" style="display:none">
-    <button id="galerie" class="gros alt" style="margin-top:10px">🖼️ Utiliser une image de la galerie</button>
-  </div>
-  <div class="mute" style="margin-top:10px">Avec « Scanner », rien n'est enregistré dans ta galerie : la photo reste dans l'application et disparaît quand tu l'effaces ou quittes la page.</div>
-</div>
+<button id="oranger" class="gros">🧺 Où ranger ce vêtement ?</button>
 
-<div class="card">
-  <h2>Panier conseillé</h2>
-  <div class="resultat">
-    <div class="rond" id="rond">?</div>
-    <div>
-      <div id="resTitre"><b>À venir</b></div>
-      <div class="mute" id="resTexte" style="margin-top:4px">L'analyse des symboles de l'étiquette sera ajoutée à l'étape suivante.</div>
-    </div>
-  </div>
-  <button id="analyser" class="gros alt" style="margin-top:12px" disabled>🔍 Analyser l'étiquette (bientôt)</button>
+<div class="card" id="reglages">
+  <h2>Réglages</h2>
+  <div class="lbl" style="margin-top:0">Nombre de vêtements à partir duquel un panier est « plein »</div>
+  <div id="seuils"></div>
+  <div class="lbl">Qui prévenir quand un panier est plein ou qu'une machine est terminée ?</div>
+  <div class="chips" id="dest"></div>
+  <div class="mute" style="margin-top:8px">Les notifications partent en moins d'une minute, même application fermée.</div>
 </div>
 
 <script src="profil.js"></script>
@@ -117,119 +119,438 @@ html body{padding-bottom:calc(24px + env(safe-area-inset-bottom)) !important}
 <script src="push.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-
-// Paniers : numéro et couleur. Les noms et les règles de tri seront définis à l'étape suivante.
-const NB_PANIERS = 4;
-const COULEURS = ["#7fd1c0", "#e8a05a", "#c58be0", "#6fa8e8", "#e86f8f", "#9cc56b"];
-let compte = {}, choisi = null, photoPrete = false, flux = null;
-
+function el(tag, cls, txt) { const n = document.createElement(tag); if (cls) { n.className = cls; } if (txt !== undefined) { n.textContent = txt; } return n; }
 function message(t, c) { const m = $("msg"); m.textContent = t; m.className = c; }
-function nb(n) { return Number(compte["p" + n]) || 0; }
-function pieces(v) { return v + (v > 1 ? " pièces" : " pièce"); }
 
-// ---------- Données (partagées entre les appareils de la famille) ----------
-async function charger() {
-  try { compte = (await Profil.db("GET", "/linge/paniers")) || {}; dessiner(); }
-  catch (e) { dessiner(); }
+// =====================================================================================
+//  Les 6 paniers : consignes de lavage (Beko b300) et de séchage (High One DHP 7 E WS66C)
+//  « duree » = durée habituelle en minutes, seulement proposée : on saisit celle affichée par la machine.
+// =====================================================================================
+const PANIERS = [
+  { n: 1, nom: "Blanc & Très Clair", couleur: "#e9e6dc", duree: 150,
+    contenu: "Blanc, crème, beige, gris très clair (coton et synthétique clair).",
+    lavage: { programme: "Coton", temp: "40 °C", essorage: "1200–1400 tr/min" },
+    lessive: "La lessive est versée dans le compartiment II du tiroir.", chargement: [], preparation: [], alerteChargement: "",
+    seche: { oui: true, programme: "Coton Prêt à ranger (★★)", note: "", caseNote: "" } },
+  { n: 2, nom: "Foncé (Coton & Jeans)", couleur: "#8f9bb3", duree: 120,
+    contenu: "Noir, bleu marine, gris foncé, marron foncé (jeans, sweats, pantalons, t-shirts foncés).",
+    lavage: { programme: "Textiles Foncés / Jeans", temp: "30 °C ou 40 °C", essorage: "1000 tr/min" },
+    lessive: "La lessive LIQUIDE spéciale noir/couleurs est versée dans le compartiment II du tiroir.", chargement: [], preparation: [], alerteChargement: "",
+    seche: { oui: true, programme: "Jeans (pantalon) ou Coton Prêt à ranger (★★)", note: "", caseNote: "" } },
+  { n: 3, nom: "Couleurs Vives & Chaudes", couleur: "#f08a5d", duree: 120,
+    contenu: "Rouge, orange, rose, jaune, violet, bleu vif, vert vif.",
+    lavage: { programme: "Coton ou Synthétique", temp: "30 °C ou 40 °C", essorage: "1000–1200 tr/min" },
+    lessive: "La lessive est versée dans le compartiment II du tiroir.", chargement: ["Une lingette anti-décoloration est posée au fond du tambour."], preparation: [],
+    alerteChargement: "OBLIGATOIRE : 1 lingette anti-décoloration au fond du tambour.",
+    seche: { oui: true, programme: "Synthétique Prêt à ranger (★★) ou Coton ECO", note: "Pense à retirer la lingette anti-décoloration avant de sécher !", caseNote: "J'ai retiré la lingette anti-décoloration du linge avant de le sécher." } },
+  { n: 4, nom: "Synthétique & Sport", couleur: "#6fa8e8", duree: 90,
+    contenu: "Polyester, élasthanne, maillots de sport, leggings, joggings, polaires (toutes couleurs sauf blanc pur).",
+    lavage: { programme: "Synthétique ou Sport / Imperméable", temp: "30 °C", essorage: "800–1000 tr/min" },
+    lessive: "La lessive est versée dans le compartiment II du tiroir.", chargement: ["Il n'y a AUCUN adoucissant dans le tiroir."], preparation: [],
+    alerteChargement: "INTERDIT : pas d'adoucissant pour ce panier.",
+    seche: { oui: false, consigne: "Étends le linge sur un cintre ou un étendoir, à l'air libre. Pas de sèche-linge." } },
+  { n: 5, nom: "Délicat & Laine", couleur: "#e86f8f", duree: 60,
+    contenu: "Laine, cachemire, soie, dentelle, soutiens-gorge (en filet), pulls fins.",
+    lavage: { programme: "Laine / Lavage Main", temp: "Froid, ou 20 °C à 30 °C maximum", essorage: "400–600 tr/min maximum" },
+    lessive: "La lessive est versée dans le compartiment II du tiroir.", chargement: [], preparation: ["Les soutiens-gorge et les pièces fines sont dans un filet fermé."], alerteChargement: "",
+    seche: { oui: false, consigne: "Séchage à plat sur un étendoir. Ne pas pendre, ne pas mettre au sèche-linge." } },
+  { n: 6, nom: "Linge de maison & Serviettes", couleur: "#7fd1c0", duree: 150,
+    contenu: "Serviettes de toilette, draps, housses de couette, torchons (grand teint).",
+    lavage: { programme: "Coton ou Hygiène+", temp: "60 °C", essorage: "1400 tr/min" },
+    lessive: "La lessive est versée dans le compartiment II du tiroir.", chargement: [], preparation: [], alerteChargement: "",
+    seche: { oui: true, programme: "Coton Extra Sec (★★★) ou Coton Prêt à ranger (★★)", note: "", caseNote: "" } }
+];
+const SEUIL_DEFAUT = 12;
+const DUREE_SECHAGE = 90;
+
+// =====================================================================================
+//  Logique de tri (testable) : couleur + matière + symbole  ->  numéro de panier
+// =====================================================================================
+function conseil(r) {
+  const couleur = r.couleur || null, matiere = r.matiere || null, symbole = r.symbole || null;
+  if (matiere === "maison") { return { n: 6, raison: "Linge de maison (serviettes, draps, torchons) : lavage à 60 °C." }; }
+  if (symbole === "delicat" || matiere === "delicat") { return { n: 5, raison: "Pièce délicate (laine, soie, dentelle ou lavage délicat / à la main) : froid ou 30 °C maximum." }; }
+  if (!couleur || !matiere || !symbole) { return null; }
+  if (matiere === "synthetique") {
+    if (couleur === "clair") { return { n: 1, raison: "Synthétique clair : il se lave avec le blanc et les très clairs." }; }
+    return { n: 4, raison: "Synthétique ou sport : 30 °C, sans adoucissant, pas de sèche-linge." };
+  }
+  const supp = symbole === "60" ? " (l'étiquette accepte 60 °C : inutile ici)" : "";
+  if (couleur === "clair") { return { n: 1, raison: "Coton clair : avec le blanc et les très clairs, 40 °C" + supp + "." }; }
+  if (couleur === "fonce") { return { n: 2, raison: "Coton ou jean foncé : programme Textiles Foncés / Jeans" + supp + "." }; }
+  return { n: 3, raison: couleur === "mixte" ? "Mélangé ou imprimé : dans le doute, panier des couleurs (avec lingette anti-décoloration)." : "Couleur vive : avec la lingette anti-décoloration" + supp + "." };
 }
-async function ecrire(n, valeur) {
-  valeur = Math.max(0, valeur);
-  compte["p" + n] = valeur; dessiner();
-  try { await Profil.db("PUT", "/linge/paniers/p" + n, valeur); }
+
+// Ce qu'on peut lire sur le texte d'une étiquette (OCR) : matière dominante et température. Les symboles ne sont pas lus.
+const MOTS_DELICAT = ["laine", "wool", "cachemire", "cashmere", "soie", "silk", "dentelle", "angora", "mohair"];
+const MOTS_SYNTH = ["polyester", "elasthanne", "elastane", "spandex", "lycra", "polyamide", "nylon", "acrylique", "polaire"];
+const MOTS_COTON = ["coton", "cotton", "jean", "denim"];
+function lireEtiquette(texte) {
+  const t = String(texte || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const score = { delicat: 0, synthetique: 0, coton: 0 };
+  const cat = function (m) { return MOTS_DELICAT.indexOf(m) >= 0 ? "delicat" : (MOTS_SYNTH.indexOf(m) >= 0 ? "synthetique" : (MOTS_COTON.indexOf(m) >= 0 ? "coton" : null)); };
+  let trouve = false, m; const re = /(\d{1,3})\s*%\s*([a-z]+)/g;
+  while ((m = re.exec(t))) { const c = cat(m[2]); if (c) { score[c] += Number(m[1]); trouve = true; } }
+  if (!trouve) {
+    [["delicat", MOTS_DELICAT], ["synthetique", MOTS_SYNTH], ["coton", MOTS_COTON]].forEach(function (p) {
+      if (p[1].some(function (w) { return t.indexOf(w) >= 0; })) { score[p[0]] += 1; trouve = true; }
+    });
+  }
+  let matiere = null;
+  if (trouve) { matiere = Object.keys(score).sort(function (a, b) { return score[b] - score[a]; })[0]; }
+  const temp = (t.match(/\b(30|40|60|95)\s*°/) || [])[1] || null;
+  return { matiere: matiere, temp: temp ? Number(temp) : null };
+}
+function dureeTexte(ms) {
+  let m = Math.max(0, Math.round(ms / 60000));
+  if (m < 1) { return "moins d'une minute"; }
+  const h = Math.floor(m / 60); m = m % 60;
+  return h ? h + " h " + (m < 10 ? "0" : "") + m : m + " min";
+}
+function heureTexte(t) { const d = new Date(t), h = d.getHours(), mi = d.getMinutes(); return (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi; }
+function moi() { const m = Profil.courant(); return m ? m.nom : ""; }
+
+// =====================================================================================
+//  Données partagées (Firebase, sous le code famille) : /linge/paniers, /linge/reglages, /linge/machine
+// =====================================================================================
+let etat = { paniers: {}, reglages: {}, machine: null }, profils = [], signature = "";
+const nb = (n) => Number(etat.paniers["p" + n]) || 0;
+const seuil = (n) => { const s = Number((etat.reglages.seuils || {})["p" + n]); return s > 0 ? s : SEUIL_DEFAUT; };
+const plein = (n) => nb(n) >= seuil(n);
+
+async function charger() {
+  try {
+    const d = (await Profil.db("GET", "/linge")) || {};
+    const sig = JSON.stringify([d.paniers || {}, d.reglages || {}, d.machine || null]);
+    if (sig === signature) { return; }          // rien n'a changé : on ne redessine pas (pas de bouton qui disparaît sous le doigt)
+    signature = sig;
+    etat.paniers = d.paniers || {}; etat.reglages = d.reglages || {}; etat.machine = d.machine || null;
+  } catch (e) { return; }
+  dessinerPaniers(); dessinerMachine(); dessinerReglages();
+}
+async function ecrireCompte(n, valeur) {
+  valeur = Math.max(0, Math.min(99, valeur));
+  const etaitPlein = plein(n);
+  etat.paniers["p" + n] = valeur; dessinerPaniers();
+  if (!etaitPlein && plein(n)) { message("Panier " + n + " plein : la famille va être prévenue.", "ok"); }
+  try { await Profil.db("PUT", "/linge/paniers/p" + n, valeur); signature = ""; }
   catch (e) { message("Hors ligne : le changement n'est pas enregistré.", "err"); }
 }
 
-// ---------- Paniers ----------
-function dessiner() {
+// ---------- Tableau de bord des paniers ----------
+function dessinerPaniers() {
   const zone = $("paniers"); zone.innerHTML = "";
-  zone.className = "paniers" + (photoPrete ? " attend" : "");
-  for (let n = 1; n <= NB_PANIERS; n++) {
-    const b = document.createElement("button");
-    b.className = "panier" + (choisi === n ? " sel" : "");
-    b.style.setProperty("--c", COULEURS[(n - 1) % COULEURS.length]);
-    const num = document.createElement("span"); num.className = "num"; num.textContent = String(n);
-    const c = document.createElement("span"); c.className = "nbp"; c.textContent = pieces(nb(n));
-    b.appendChild(num); b.appendChild(c);
-    b.onclick = function () { toucher(n); };
-    zone.appendChild(b);
-  }
-  $("aidePaniers").textContent = photoPrete ? "Touche le panier où tu mets cette pièce." : "Touche un panier pour voir son contenu.";
-  const d = $("detail");
-  if (choisi && !photoPrete) {
-    d.style.display = "block";
-    $("dTitre").textContent = "Panier " + choisi; $("dNb").textContent = pieces(nb(choisi));
-  } else { d.style.display = "none"; }
+  PANIERS.forEach(function (p) {
+    const c = nb(p.n), s = seuil(p.n), pct = Math.min(100, Math.round(c * 100 / s));
+    const carte = el("div", "pcard" + (plein(p.n) ? " plein" : "")); carte.style.setProperty("--c", p.couleur);
+    const tete = el("div", "ptete"); tete.appendChild(el("span", "pnum", String(p.n))); tete.appendChild(el("b", "", p.nom)); carte.appendChild(tete);
+    carte.appendChild(el("div", "pcont", p.contenu));
+    const jauge = el("div", "jauge"), barre = el("i"); barre.style.width = pct + "%"; jauge.appendChild(barre); carte.appendChild(jauge);
+    carte.appendChild(el("div", "cpt", c + " / " + s + " vêtements"));
+    const bt = el("div", "pbtn"), moins = el("button", "", "−"), plus = el("button", "", "+");
+    moins.setAttribute("aria-label", "Retirer un vêtement du panier " + p.n); plus.setAttribute("aria-label", "Ajouter un vêtement au panier " + p.n);
+    moins.onclick = function () { ecrireCompte(p.n, nb(p.n) - 1); }; plus.onclick = function () { ecrireCompte(p.n, nb(p.n) + 1); };
+    bt.appendChild(moins); bt.appendChild(plus); carte.appendChild(bt);
+    carte.appendChild(el("div", "badge", "Panier plein — Machine à lancer !"));
+    const l = el("button", "lancer", "🧺 Lancer la machine"); l.onclick = function () { ouvrirGuide(p.n, 1); };
+    carte.appendChild(l);
+    zone.appendChild(carte);
+  });
 }
-function toucher(n) {
-  if (photoPrete) {
-    ecrire(n, nb(n) + 1);
-    message("Pièce ajoutée au panier " + n + ".", "ok");
-    choisi = n; effacerPhoto(); return;
-  }
-  choisi = (choisi === n) ? null : n; $("msg").className = ""; dessiner();
-}
-$("dPlus").onclick = function () { if (choisi) { ecrire(choisi, nb(choisi) + 1); } };
-$("dMoins").onclick = function () { if (choisi) { ecrire(choisi, nb(choisi) - 1); } };
-$("dVider").onclick = function () {
-  if (choisi && confirm("Vider le panier " + choisi + " ?")) { ecrire(choisi, 0); message("Panier " + choisi + " vidé.", "ok"); }
-};
 
-// ---------- Photo de l'étiquette (en mémoire : rien n'est écrit dans la galerie) ----------
-function afficherPhoto(source, w, h) {
-  const cv = $("photo"), e = Math.min(1, 1000 / w);
-  cv.width = Math.round(w * e); cv.height = Math.round(h * e);
-  cv.getContext("2d").drawImage(source, 0, 0, cv.width, cv.height);
-  $("vide").style.display = "none"; $("zonePhoto").style.display = "block";
-  photoPrete = true; choisi = null; $("msg").className = "";
-  $("resTitre").innerHTML = ""; const b = document.createElement("b"); b.textContent = "Étiquette capturée"; $("resTitre").appendChild(b);
-  $("resTexte").textContent = "L'analyse automatique arrive bientôt. En attendant, regarde les symboles et choisis toi-même le panier ci-dessus.";
-  dessiner(); $("paniers").scrollIntoView({ behavior: "smooth", block: "center" });
+// ---------- Bandeau « machine en cours » (structure refaite seulement quand l'état change ; le décompte se met à jour sur place) ----------
+let refMachine = null;
+function dessinerMachine() {
+  const z = $("machine"), m = etat.machine; z.innerHTML = ""; refMachine = null;
+  if (!m || !m.fin) { return; }
+  const p = PANIERS[(m.panier || 1) - 1] || PANIERS[0], fini = m.fin - Date.now() <= 0;
+  const sech = m.etape === "sechage", machine = sech ? "Sèche-linge" : "Lave-linge";
+  const b = el("div", "bandeau" + (fini ? " fini" : ""));
+  b.appendChild(el("b", "", (fini ? "✅ " + machine + " terminé" : (sech ? "🌀 " : "🧺 ") + machine + " en cours") + " · Panier " + p.n + " (" + p.nom + ")"));
+  const reste = el("div", "reste"); b.appendChild(reste);
+  b.appendChild(el("div", "mute", (fini ? "" : "Fin prévue à " + heureTexte(m.fin) + " · ") + (m.par ? "lancé par " + m.par : "")));
+  const l = el("div", "row");
+  if (!sech) { const suite = el("button", "", fini ? "➡ Étape suivante (séchage / étendage)" : "Voir le guide"); suite.onclick = function () { ouvrirGuide(m.panier, fini ? 5 : 4); }; l.appendChild(suite); }
+  const vide = el("button", "alt", sech ? "Sèche-linge vidé" : "Machine vidée");
+  vide.onclick = function () {
+    if (m.fin - Date.now() > 0 && !confirm("La machine n'est pas terminée. L'arrêter dans l'application ?")) { return; }
+    etat.machine = null; signature = ""; dessinerMachine(); Profil.db("DELETE", "/linge/machine").catch(function () {});
+  };
+  l.appendChild(vide); b.appendChild(l); z.appendChild(b);
+  refMachine = { reste: reste, fini: fini, fin: m.fin }; majReste();
 }
-function effacerPhoto() {
-  photoPrete = false;
-  const cv = $("photo"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); cv.width = 1; cv.height = 1;
-  $("zonePhoto").style.display = "none"; $("vide").style.display = "block";
-  $("resTitre").innerHTML = ""; const b = document.createElement("b"); b.textContent = "À venir"; $("resTitre").appendChild(b);
-  $("resTexte").textContent = "L'analyse des symboles de l'étiquette sera ajoutée à l'étape suivante.";
+function majReste() {
+  if (!refMachine || !etat.machine) { return; }
+  const r = refMachine.fin - Date.now();
+  if ((r <= 0) !== refMachine.fini) { dessinerMachine(); return; }   // le cycle vient de se terminer : on redessine une fois
+  refMachine.reste.textContent = r <= 0 ? "Terminé à " + heureTexte(refMachine.fin) : "Fin dans " + dureeTexte(r);
+}
+setInterval(majReste, 1000);
+
+// ---------- Réglages : seuils « plein » et destinataires ----------
+function dessinerReglages() {
+  const z = $("seuils");
+  if (document.activeElement && z.contains && z.contains(document.activeElement)) { return; }   // on ne touche pas au champ en cours de saisie
+  z.innerHTML = "";
+  PANIERS.forEach(function (p) {
+    const l = el("div", "row"); l.style.alignItems = "center";
+    const t = el("div", "", "Panier " + p.n + " · " + p.nom); t.style.fontSize = "14px"; t.style.flex = "2";
+    const i = document.createElement("input"); i.type = "number"; i.min = "1"; i.max = "99"; i.value = String(seuil(p.n)); i.style.flex = "1";
+    i.onchange = function () {
+      const v = Math.max(1, Math.min(99, parseInt(i.value, 10) || SEUIL_DEFAUT));
+      etat.reglages.seuils = etat.reglages.seuils || {}; etat.reglages.seuils["p" + p.n] = v; i.value = String(v);
+      Profil.db("PUT", "/linge/reglages/seuils/p" + p.n, v).then(function () { signature = ""; }).catch(function () { message("Hors ligne : seuil non enregistré.", "err"); });
+      dessinerPaniers();
+    };
+    l.appendChild(t); l.appendChild(i); z.appendChild(l);
+  });
+  const d = $("dest"); d.innerHTML = "";
+  const dest = etat.reglages.destinataires || { tous: true };
+  const tous = !!dest.tous || !Object.keys(dest).some(function (k) { return dest[k]; });
+  function chip(txt, actif, fn) { const c = el("button", "chip" + (actif ? " on" : ""), txt); c.onclick = fn; d.appendChild(c); }
+  function enreg(v) {
+    etat.reglages.destinataires = v;
+    Profil.db("PUT", "/linge/reglages/destinataires", v).then(function () { signature = ""; }).catch(function () { message("Hors ligne : choix non enregistré.", "err"); });
+    dessinerReglages();
+  }
+  chip("Tout le monde", tous, function () { enreg({ tous: true }); });
+  profils.forEach(function (p) {
+    chip(p.nom, !tous && !!dest[p.id], function () {
+      const n = {}; Object.keys(dest).forEach(function (k) { if (k !== "tous" && dest[k]) { n[k] = true; } });
+      if (n[p.id]) { delete n[p.id]; } else { n[p.id] = true; }
+      enreg(Object.keys(n).length ? n : { tous: true });
+    });
+  });
+}
+
+// =====================================================================================
+//  Fenêtres
+// =====================================================================================
+let modalEl = null;
+function fermer() { if (modalEl && modalEl.parentNode) { modalEl.parentNode.removeChild(modalEl); } modalEl = null; }
+function modal(titre) {
+  fermer();
+  const o = el("div", "lgModal"), t = el("div", "lgTete"); t.appendChild(el("b", "", titre));
+  const x = el("button", "alt", "✕"); x.onclick = fermer; t.appendChild(x);
+  const c = el("div", "lgCorps"); o.appendChild(t); o.appendChild(c); document.body.appendChild(o); modalEl = o;
+  return c;
+}
+// Cadre « Photo à ajouter » tant que le fichier n'est pas déposé dans images/linge/
+function photo(fichier, legende) {
+  const f = el("figure", "photo"), ph = el("div", "phAjouter", "📷 Photo à ajouter : images/linge/" + fichier);
+  const im = document.createElement("img"); im.alt = legende; im.setAttribute("loading", "lazy");
+  im.onload = function () { im.style.display = "block"; ph.style.display = "none"; };
+  im.onerror = function () { im.style.display = "none"; ph.style.display = "flex"; };
+  im.src = "images/linge/" + fichier;
+  f.appendChild(ph); f.appendChild(im); f.appendChild(el("figcaption", "", legende));
+  return f;
+}
+
+// =====================================================================================
+//  Assistant « Où ranger ce vêtement ? »
+// =====================================================================================
+let worker = null;
+function chargerTesseract() {
+  return new Promise(function (ok, ko) {
+    if (window.Tesseract) { ok(); return; }
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js";
+    s.onload = ok; s.onerror = function () { ko(new Error("chargement")); };
+    document.head.appendChild(s);
+  });
+}
+function ouvrirAssistant() {
+  const c = modal("Où ranger ce vêtement ?");
+  const rep = { couleur: null, matiere: null, symbole: null };
+  let flux = null;
+
+  // --- Lecture de l'étiquette (facultative) ---
+  const bloc = el("div", "card"); bloc.style.background = "#1b2a25";
+  bloc.appendChild(el("h2", "", "📷 Lire l'étiquette (facultatif)"));
+  bloc.appendChild(el("div", "mute", "Photographie l'étiquette de composition : le programme lit la matière et la température. Rien n'est enregistré dans la galerie. Tu confirmes toujours toi-même ci-dessous."));
+  const zoneCam = el("div"); zoneCam.style.display = "none";
+  const video = document.createElement("video"); video.setAttribute("playsinline", ""); video.muted = true; video.setAttribute("autoplay", "");
+  const lc = el("div", "row"), capter = el("button", "", "⏺ Capturer"), annul = el("button", "alt", "Annuler");
+  lc.appendChild(capter); lc.appendChild(annul); zoneCam.appendChild(video); zoneCam.appendChild(lc);
+  const scan = el("button", "", "📷 Scanner l'étiquette"); scan.style.cssText = "width:100%;margin-top:10px";
+  const etatOcr = el("div", "mute"); etatOcr.style.marginTop = "8px";
+  bloc.appendChild(scan); bloc.appendChild(zoneCam); bloc.appendChild(etatOcr); c.appendChild(bloc);
+
+  function arreter() { if (flux) { flux.getTracks().forEach(function (t) { t.stop(); }); flux = null; } zoneCam.style.display = "none"; }
+  scan.onclick = async function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { etatOcr.textContent = "Caméra indisponible : réponds simplement aux questions."; return; }
+    try {
+      flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false });
+      video.srcObject = flux; await video.play(); zoneCam.style.display = "block"; etatOcr.textContent = "";
+    } catch (e) { arreter(); etatOcr.textContent = "Caméra refusée : autorise l'accès, ou réponds simplement aux questions."; }
+  };
+  annul.onclick = arreter;
+  capter.onclick = async function () {
+    if (!video.videoWidth) { return; }
+    const cv = document.createElement("canvas"); cv.width = video.videoWidth; cv.height = video.videoHeight; cv.getContext("2d").drawImage(video, 0, 0);
+    arreter();
+    const t = document.createElement("canvas"), f = Math.min(1, 1400 / cv.width); t.width = Math.round(cv.width * f); t.height = Math.round(cv.height * f);
+    const g = t.getContext("2d"); if ("filter" in g) { g.filter = "grayscale(1) contrast(1.3)"; } g.drawImage(cv, 0, 0, t.width, t.height);
+    try {
+      etatOcr.textContent = "Préparation du lecteur de texte (la première fois, quelques secondes)…";
+      await chargerTesseract();
+      if (!worker) { worker = await Tesseract.createWorker("fra", 1, { logger: function (m) { if (m.status === "recognizing text") { etatOcr.textContent = "Lecture… " + Math.round(m.progress * 100) + " %"; } } }); }
+      const r = await worker.recognize(t), lu = lireEtiquette(r.data.text);
+      if (lu.matiere) { rep.matiere = lu.matiere; }
+      etatOcr.textContent = (lu.matiere || lu.temp)
+        ? "Lu : " + (lu.matiere ? ({ coton: "coton", synthetique: "synthétique", delicat: "laine / matière délicate" })[lu.matiere] : "matière non reconnue") + (lu.temp ? " · " + lu.temp + " °C" : "") + ". Vérifie et complète ci-dessous (les symboles ne sont pas lus)."
+        : "Rien de lisible. Réponds simplement aux questions ci-dessous.";
+      dessiner();
+    } catch (e) { etatOcr.textContent = "Lecture impossible (connexion ou lecteur indisponible). Réponds simplement aux questions ci-dessous."; }
+  };
+  window.addEventListener("pagehide", arreter);
+
+  // --- Les 3 questions ---
+  const zoneQ = el("div"); c.appendChild(zoneQ);
+  const res = el("div"); c.appendChild(res);
+  const QUESTIONS = [
+    ["couleur", "1. Quelle est la couleur ?", [["clair", "⚪ Blanc / très clair"], ["fonce", "⚫ Foncé"], ["vive", "🌈 Vive ou chaude"], ["mixte", "🎨 Mélangé / imprimé"]]],
+    ["matiere", "2. Quelle est la matière ?", [["coton", "👕 Coton / jean"], ["synthetique", "🏃 Synthétique / sport"], ["delicat", "🧶 Laine, soie, dentelle"], ["maison", "🛏️ Linge de maison"]]],
+    ["symbole", "3. Que dit le symbole de lavage ?", [["delicat", "✋ Délicat / à la main"], ["60", "🔥 60 °C ou plus"], ["normal", "🌡️ 30–40 °C (normal)"]]]
+  ];
+  function dessiner() {
+    zoneQ.innerHTML = "";
+    QUESTIONS.forEach(function (q) {
+      zoneQ.appendChild(el("div", "lbl", q[1]));
+      const ch = el("div", "chips");
+      q[2].forEach(function (o) {
+        const b = el("button", "chip" + (rep[q[0]] === o[0] ? " on" : ""), o[1]);
+        b.onclick = function () { rep[q[0]] = rep[q[0]] === o[0] ? null : o[0]; dessiner(); };
+        ch.appendChild(b);
+      });
+      zoneQ.appendChild(ch);
+    });
+    res.innerHTML = "";
+    const r = conseil(rep);
+    if (!r) { const a = el("div", "mute", "Réponds aux 3 questions : le panier s'affiche dès que c'est possible."); a.style.marginTop = "16px"; res.appendChild(a); return; }
+    const p = PANIERS[r.n - 1], carte = el("div", "resultat"); carte.style.setProperty("--c", p.couleur);
+    carte.appendChild(el("div", "mute", "Mets-le dans le panier"));
+    carte.appendChild(el("div", "grand", String(p.n)));
+    const nom = el("b", "", p.nom); nom.style.cssText = "display:block;margin:6px 0;font-family:Georgia,serif;font-weight:normal;font-size:20px"; carte.appendChild(nom);
+    carte.appendChild(el("div", "mute", r.raison));
+    const ajout = el("button", "gros", "➕ Mettre dans le panier " + p.n); ajout.style.cssText = "margin:14px 0 0;background:" + p.couleur + ";color:#16221e";
+    ajout.onclick = function () { arreter(); fermer(); ecrireCompte(p.n, nb(p.n) + 1); message("Vêtement ajouté au panier " + p.n + ".", "ok"); };
+    carte.appendChild(ajout); res.appendChild(carte);
+    if (res.scrollIntoView) { res.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+  }
   dessiner();
 }
-$("effacer").onclick = effacerPhoto;
+$("oranger").onclick = ouvrirAssistant;
 
-function arreterCamera() {
-  if (flux) { flux.getTracks().forEach(function (t) { t.stop(); }); flux = null; }
-  $("zoneCamera").style.display = "none";
+// =====================================================================================
+//  Guide pas à pas pour lancer une machine (cases obligatoires)
+// =====================================================================================
+const LIBELLES_ETAPES = ["Préparation du linge", "Chargement & produits", "Réglage du lave-linge", "Lancement & minuteur", "Fin de lavage"];
+function ouvrirGuide(n, etapeDebut) {
+  const p = PANIERS[n - 1];
+  let etape = etapeDebut || 1; const coches = {};
+  const c = modal("Panier " + p.n + " · " + p.nom);
+  const corps = el("div"); c.appendChild(corps);
+
+  function demarrer(etapeMachine, minutes) {
+    const maintenant = Date.now(), m = { panier: n, etape: etapeMachine, debut: maintenant, fin: maintenant + minutes * 60000, minutes: minutes, par: moi(), notifie: false };
+    etat.machine = m; signature = ""; dessinerMachine();
+    const taches = [Profil.db("PUT", "/linge/machine", m)];
+    if (etapeMachine === "lavage") { etat.paniers["p" + n] = 0; dessinerPaniers(); taches.push(Profil.db("PUT", "/linge/paniers/p" + n, 0)); }
+    return Promise.all(taches);
+  }
+  function etapes() {
+    const L = p.lavage, S = p.seche;
+    return [
+      { cases: ["J'ai vidé toutes les poches (mouchoirs, papiers, pièces).", "J'ai fermé les fermetures éclair et les velcros.", "J'ai retourné les jeans et les vêtements foncés ou imprimés (s'il y en a)."].concat(p.preparation), photos: [] },
+      { cases: ["Tout le panier " + p.n + " est dans le tambour, sans tasser (la porte se ferme sans forcer).", p.lessive].concat(p.chargement),
+        photos: [["beko-tiroir.jpg", "Tiroir à produits du Beko : lessive dans le compartiment II"]] },
+      { cases: ["Molette sur le programme « " + L.programme + " ».", "Touche Temp. : " + L.temp + ".", "Touche Essorage : " + L.essorage + "."],
+        photos: [["beko-molette.jpg", "Molette de programmes du Beko b300"]] },
+      { cases: ["La porte est bien fermée et j'ai appuyé sur Lecture/Pause : le lave-linge tourne."], photos: [] },
+      S.oui
+        ? { cases: ["J'ai sorti le linge du lave-linge.", "J'ai nettoyé le filtre à peluches du sèche-linge.", "J'ai vidé le bac d'eau (en haut à gauche) du sèche-linge.", "J'ai sélectionné le programme « " + S.programme + " » sur le sèche-linge."].concat(S.caseNote ? [S.caseNote] : []),
+            photos: [["highone-filtre.jpg", "Filtre à peluches du High One"], ["highone-bac.jpg", "Bac d'eau, en haut à gauche"], ["highone-molette.jpg", "Sélecteur de programmes du High One"]] }
+        : { cases: ["J'ai sorti le linge du lave-linge.", "J'ai étendu le linge : " + S.consigne.charAt(0).toLowerCase() + S.consigne.slice(1)], photos: [] }
+    ];
+  }
+  function rendre() {
+    corps.innerHTML = "";
+    const E = etapes()[etape - 1];
+    corps.appendChild(el("div", "mute", "Étape " + etape + " sur 5"));
+    const pr = el("div", "progres"), bar = el("i"); bar.style.width = (etape * 20) + "%"; pr.appendChild(bar); corps.appendChild(pr);
+    corps.appendChild(el("h2", "", etape + ". " + LIBELLES_ETAPES[etape - 1]));
+    if (etape === 3) { corps.appendChild(el("div", "info", "Programme : " + p.lavage.programme + " · " + p.lavage.temp + " · " + p.lavage.essorage)); }
+    if (etape === 2 && p.alerteChargement) { corps.appendChild(el("div", "alerte", "⚠️ " + p.alerteChargement)); }
+    if (etape === 5 && p.seche.oui && p.seche.note) { corps.appendChild(el("div", "alerte", "⚠️ " + p.seche.note)); }
+    if (etape === 5 && p.seche.oui) { corps.appendChild(el("div", "info", "Sèche-linge High One : programme « " + p.seche.programme + " »")); }
+    E.photos.forEach(function (ph) { corps.appendChild(photo(ph[0], ph[1])); });
+
+    const requis = E.cases.length; let faites = 0;
+    E.cases.forEach(function (texte, i) {
+      const cle = etape + ":" + i, lab = el("label", "case" + (coches[cle] ? " coche" : "")), cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!coches[cle];
+      cb.onchange = function () { coches[cle] = cb.checked; rendre(); };
+      lab.appendChild(cb); lab.appendChild(el("span", "", texte)); corps.appendChild(lab);
+      if (coches[cle]) { faites++; }
+    });
+
+    let bloque = faites < requis, raison = "Coche toutes les cases pour continuer.";
+    if (etape === 4) {
+      const m = etat.machine, vivante = m && m.fin && Date.now() < m.fin;
+      const enCours = !!(m && m.panier === n && m.etape === "lavage");
+      const occupee = !!(vivante && !(m.panier === n && m.etape === "lavage"));
+      if (occupee) {
+        const q = PANIERS[(m.panier || 1) - 1];
+        corps.appendChild(el("div", "alerte", "⏳ La machine est déjà occupée : panier " + q.n + ", fin à " + heureTexte(m.fin) + ". Attends la fin, ou libère-la si elle est déjà vide."));
+        const lib = el("button", "alt", "La machine est vide : la libérer");
+        lib.onclick = function () { etat.machine = null; signature = ""; Profil.db("DELETE", "/linge/machine").catch(function () {}); dessinerMachine(); rendre(); };
+        corps.appendChild(lib); bloque = true; raison = "La machine est occupée.";
+      } else if (enCours) {
+        corps.appendChild(el("div", "info", "⏱ Minuteur lancé : fin à " + heureTexte(m.fin) + ". La famille sera prévenue à la fin du lavage."));
+        bloque = faites < requis;
+      } else {
+        corps.appendChild(el("div", "lbl", "Durée affichée par le lave-linge (en minutes)"));
+        const dur = document.createElement("input"); dur.type = "number"; dur.min = "5"; dur.max = "400"; dur.value = String(p.duree); corps.appendChild(dur);
+        corps.appendChild(el("div", "mute", "Valeur habituelle proposée : remplace-la par celle qui s'affiche sur la machine après le choix du programme."));
+        const go = el("button", "gros", "▶ Démarrer le minuteur et prévenir la famille à la fin"); go.style.marginTop = "12px"; go.disabled = faites < requis;
+        go.onclick = function () {
+          const mn = Math.max(5, Math.min(400, parseInt(dur.value, 10) || p.duree));
+          demarrer("lavage", mn).then(function () { rendre(); }).catch(function () { message("Hors ligne : minuteur non enregistré.", "err"); rendre(); });
+        };
+        corps.appendChild(go); bloque = true; raison = faites < requis ? "Coche la case, puis démarre le minuteur." : "Démarre le minuteur pour continuer.";
+      }
+    }
+    if (etape === 5 && p.seche.oui) {
+      const m = etat.machine, sechageLance = !!(m && m.panier === n && m.etape === "sechage");
+      if (sechageLance) { corps.appendChild(el("div", "info", "⏱ Minuteur du sèche-linge lancé : fin à " + heureTexte(m.fin) + ".")); }
+      else {
+        corps.appendChild(el("div", "lbl", "Minuteur du sèche-linge (facultatif) : durée affichée, en minutes"));
+        const dur = document.createElement("input"); dur.type = "number"; dur.min = "5"; dur.max = "300"; dur.value = String(DUREE_SECHAGE); corps.appendChild(dur);
+        const go = el("button", "alt", "▶ Démarrer le minuteur du sèche-linge"); go.style.marginTop = "8px";
+        go.onclick = function () { demarrer("sechage", Math.max(5, Math.min(300, parseInt(dur.value, 10) || DUREE_SECHAGE))).then(rendre).catch(function () { message("Hors ligne : minuteur non enregistré.", "err"); }); };
+        corps.appendChild(go);
+      }
+    }
+    if (bloque) { const a = el("div", "mute", raison); a.style.marginTop = "6px"; corps.appendChild(a); }
+
+    const nav = el("div", "row"); nav.style.marginTop = "16px";
+    const prec = el("button", "alt", "← Précédent"); prec.disabled = etape === 1; prec.onclick = function () { etape--; rendre(); c.scrollTop = 0; };
+    const suiv = el("button", "", etape === 5 ? "✔ Terminer" : "Suivant →"); suiv.disabled = bloque;
+    suiv.onclick = function () {
+      if (etape < 5) { etape++; rendre(); c.scrollTop = 0; return; }
+      const m = etat.machine;
+      if (m && m.panier === n && m.etape === "lavage") { etat.machine = null; signature = ""; Profil.db("DELETE", "/linge/machine").catch(function () {}); dessinerMachine(); }
+      fermer(); message("Bravo ! Panier " + p.n + " : cycle terminé.", "ok");
+    };
+    nav.appendChild(prec); nav.appendChild(suiv); corps.appendChild(nav);
+  }
+  rendre();
 }
-$("scan").onclick = async function () {
-  $("msg").className = "";
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { message("Caméra indisponible sur cet appareil.", "err"); return; }
-  try {
-    flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false });
-    const v = $("video"); v.srcObject = flux; await v.play();
-    $("vide").style.display = "none"; $("zonePhoto").style.display = "none"; $("zoneCamera").style.display = "block";
-    $("zoneCamera").scrollIntoView({ behavior: "smooth", block: "center" });
-  } catch (e) { arreterCamera(); message("Caméra refusée ou impossible : autorise l'accès dans le navigateur.", "err"); }
-};
-$("capter").onclick = function () {
-  const v = $("video");
-  if (!v.videoWidth) { return; }
-  const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
-  c.getContext("2d").drawImage(v, 0, 0);
-  arreterCamera(); afficherPhoto(c, c.width, c.height);
-};
-$("annulerCam").onclick = function () { arreterCamera(); if (!photoPrete) { $("vide").style.display = "block"; } };
-window.addEventListener("pagehide", arreterCamera);
 
-$("galerie").onclick = function () { $("fichier").click(); };
-$("fichier").onchange = function (e) {
-  const f = e.target.files && e.target.files[0];
-  if (!f) { return; }
-  const url = URL.createObjectURL(f), im = new Image();
-  im.onload = function () { afficherPhoto(im, im.width, im.height); URL.revokeObjectURL(url); };
-  im.onerror = function () { message("Image illisible. Essaie une autre image.", "err"); };
-  im.src = url;
-};
-
-Profil.init(); charger(); setInterval(charger, 20000);
+// ---------- Démarrage ----------
+window.LingeTest = { PANIERS: PANIERS, conseil: conseil, lireEtiquette: lireEtiquette, dureeTexte: dureeTexte };
+Profil.init(); charger(); setInterval(charger, 15000);
+Profil.liste().then(function (ps) { profils = ps; dessinerReglages(); }).catch(function () {});
 if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
 </script>
 </body>

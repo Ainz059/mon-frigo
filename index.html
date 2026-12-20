@@ -50,6 +50,10 @@ input,select{font-size:16px;padding:8px;border:0;border-radius:4px;background:#e
 .sect.buy{color:#e8573f}
 .sect.first{margin-top:0}
 .row.ag .txt{width:64%;padding-top:2px}
+.mini{float:left;width:33.33%;box-sizing:border-box;-webkit-box-sizing:border-box;padding:3px}
+.mb{background:#16221e;border:1px solid #2c463e;border-radius:6px;padding:6px 2px;text-align:center;font-size:13px}
+.mb.plein{border-color:#e8573f;color:#e8573f;font-weight:bold}
+.mb small{display:block;font-size:11px;color:#b9c4b8;font-weight:normal}
 .row.rp .txt{width:34%;padding-top:0;color:#7fd1c0}
 .row.rp .ctl{width:64%;text-align:left}
 .tri{color:#e8573f;font-weight:bold}
@@ -105,6 +109,11 @@ input,select{font-size:16px;padding:8px;border:0;border-radius:4px;background:#e
         <button id="sBtn">Ajouter</button>
       </div>
       <div class="small" style="margin-top:6px">Qté = quantité actuelle. Seuil = quantité en dessous de laquelle le produit passe dans « À acheter ».</div>
+    </div>
+    <div class="panel">
+      <h2>Linge</h2>
+      <div id="linge"></div>
+      <div class="clear"></div>
     </div>
     <div class="panel">
       <h2>Promos de la semaine</h2>
@@ -596,6 +605,58 @@ $("sonBtn").onclick = function () {
 };
 $("sBtn").onclick = ajouterProduit;
 
+// ---- Linge : paniers pleins et minuteur de la machine (lecture seule, depuis /linge) ----
+var linge = null;
+var NOMS_LINGE = ["Blanc & clair", "Foncé", "Couleurs vives", "Synthé & sport", "Délicat & laine", "Maison & serviettes"];
+function dureeLinge(ms) {
+  var m = Math.round(ms / 60000), h;
+  if (m < 1) { return "moins d'une minute"; }
+  h = Math.floor(m / 60); m = m % 60;
+  return h ? h + " h " + (m < 10 ? "0" : "") + m : m + " min";
+}
+function heureLinge(t) {
+  var d = new Date(t), h = d.getHours(), mi = d.getMinutes();
+  return (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi;
+}
+function lireLinge() {
+  api("GET", "/linge", null, function (txt) {
+    try { linge = JSON.parse(txt) || {}; } catch (e) { linge = {}; }
+    afficherLinge();
+  }, function () {});
+}
+function afficherLinge() {
+  var box = $("linge"), n, k, c, s, mn, pleins = 0, m, reste, sech, nom, ligne, nomP;
+  vider(box);
+  if (linge === null) { box.appendChild(el("div", "msg", "Chargement…")); return; }
+  m = linge.machine;
+  if (m && m.fin) {
+    reste = m.fin - new Date().getTime();
+    sech = m.etape === "sechage"; nom = sech ? "Sèche-linge" : "Lave-linge";
+    nomP = NOMS_LINGE[(m.panier || 1) - 1] || "";
+    if (reste > 0) {
+      ligne = el("div", "row");
+      ligne.appendChild(el("div", "", (sech ? "🌀 " : "🧺 ") + nom + " en cours · Panier " + m.panier + " (" + nomP + ")"));
+      ligne.appendChild(el("div", "small", "Fin dans " + dureeLinge(reste) + " (à " + heureLinge(m.fin) + ")" + (m.par ? " · lancé par " + m.par : "")));
+    } else {
+      ligne = el("div", "alerte", "✅ " + nom + " terminé · Panier " + m.panier + " (" + nomP + ") : à sortir");
+    }
+    box.appendChild(ligne);
+  }
+  for (n = 1; n <= 6; n++) {
+    k = "p" + n;
+    c = Number(linge.paniers && linge.paniers[k]) || 0;
+    s = Number(linge.reglages && linge.reglages.seuils && linge.reglages.seuils[k]) || 12;
+    mn = el("div", "mini");
+    var mb = el("div", "mb" + (c >= s ? " plein" : ""), (c >= s ? "▲ " : "") + n + " · " + c + "/" + s);
+    mb.appendChild(el("small", "", NOMS_LINGE[n - 1]));
+    mn.appendChild(mb); box.appendChild(mn);
+    if (c >= s) { pleins++; }
+  }
+  box.appendChild(el("div", "clear", ""));
+  if (pleins) { box.appendChild(el("div", "alerte", "▲ " + pleins + (pleins > 1 ? " paniers pleins : machine à lancer" : " panier plein : machine à lancer"))); }
+  else if (!(m && m.fin)) { box.appendChild(el("div", "msg", "Aucun panier plein.")); }
+}
+
 // ---- Écran de saisie du code famille ----
 function verifierCode(code, ok, ko) {
   var req = new XMLHttpRequest();
@@ -665,6 +726,7 @@ if (!codeFamille()) {
   majBoutonSon(); afficherTabs(); afficherAgenda(); afficherRepas(); afficherStock();
   afficherPromos(); afficherCourses();
   synchroniser(); setInterval(synchroniser, 5000);
+  afficherLinge(); lireLinge(); setInterval(lireLinge, 15000); setInterval(afficherLinge, 20000);
 }
 </script>
 </body>

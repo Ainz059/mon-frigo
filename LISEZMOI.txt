@@ -1,0 +1,12 @@
+PHOTOS DU GUIDE « MON LINGE »
+=============================
+Dépose ici tes photos (format JPG) avec EXACTEMENT ces noms, puis envoie le dossier sur GitHub :
+
+  beko-molette.jpg     Molette de programmes du lave-linge Beko b300
+  beko-tiroir.jpg      Tiroir à produits du Beko (compartiment II pour la lessive)
+  highone-filtre.jpg   Filtre à peluches du sèche-linge High One
+  highone-bac.jpg      Bac d'eau, en haut à gauche du sèche-linge
+  highone-molette.jpg  Sélecteur de programmes du sèche-linge
+
+Conseils : photo horizontale, bien éclairée, 1200 pixels de large environ, moins de 200 Ko chacune.
+Tant qu'une photo n'existe pas, l'application affiche un cadre « Photo à ajouter ».

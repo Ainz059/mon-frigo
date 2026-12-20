@@ -6,7 +6,8 @@ synchronisés entre la tablette et les téléphones grâce à Firebase Realtime 
 ## Fichiers
 - `index.html` : page affichée sur la tablette (météo, tâches, stock avec + et −).
 - `accueil.html` : page d'ouverture de l'application mobile (boutons Mon Frigo et Mon Linge).
-- `linge.html` : Mon Linge, paniers numérotés et scanner d'étiquette de lavage (interface ; l'analyse viendra ensuite).
+- `linge.html` : Mon Linge : 6 paniers avec jauges et alerte « plein », assistant « Où ranger ce vêtement ? », guide pas à pas pour lancer la machine (cases obligatoires), minuteur partagé. Données sous `/linge` (paniers, reglages, machine, alertes).
+- `images/linge/` : photos du guide (voir `LISEZMOI.txt` pour les noms exacts des fichiers).
 - `telephone.html` : page de scan des codes-barres pour les téléphones.
 - `admin.html` : gestion des profils et des codes PIN (à ouvrir depuis le PC).
 - `profil.js` : écran « Qui es-tu ? », code PIN, photo de profil (partagé par les pages téléphone).
