@@ -69,6 +69,10 @@ input[type=number]{width:100%;font-size:17px;padding:11px;border:0;border-radius
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:2px solid var(--line);background:none;color:var(--txt);border-radius:22px;padding:10px 14px;font-size:15px}
 .chip.on{border-color:var(--lilas);background:#2a2340;color:var(--lilas)}
+.chip{display:inline-flex;align-items:center;gap:8px;text-align:left}
+.chip img{width:34px;height:34px;flex:none}
+.chips.gros4 .chip{flex:1 1 46%;min-height:56px}
+.tagSeche{font-size:12px;color:#ffb4a8;background:#3a1f1c;border-radius:6px;padding:4px 6px}
 .resultat{border:2px solid var(--c,#7fd1c0);border-radius:14px;padding:14px;margin-top:16px;background:#1b2a25}
 .resultat .grand{font-family:Georgia,serif;font-size:44px;line-height:1;color:var(--c,#7fd1c0)}
 .progres{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 14px}.progres i{display:block;height:100%;background:var(--lilas);transition:width .3s ease}
@@ -166,7 +170,7 @@ const DUREE_SECHAGE = 90;
 // =====================================================================================
 //  Logique de tri (testable) : couleur + matière + symbole  ->  numéro de panier
 // =====================================================================================
-function conseil(r) {
+function choisirPanier(r) {
   const couleur = r.couleur || null, matiere = r.matiere || null, symbole = r.symbole || null;
   if (matiere === "maison") { return { n: 6, raison: "Linge de maison (serviettes, draps, torchons) : lavage à 60 °C." }; }
   if (symbole === "delicat" || matiere === "delicat") { return { n: 5, raison: "Pièce délicate (laine, soie, dentelle ou lavage délicat / à la main) : froid ou 30 °C maximum." }; }
@@ -181,19 +185,34 @@ function conseil(r) {
   return { n: 3, raison: couleur === "mixte" ? "Mélangé ou imprimé : dans le doute, panier des couleurs (avec lingette anti-décoloration)." : "Couleur vive : avec la lingette anti-décoloration" + supp + "." };
 }
 
+// Tri complet : le critère « sèche-linge » ne change pas le panier, mais déclenche une alerte si le panier passe au sèche-linge.
+function conseil(r) {
+  const res = choisirPanier(r);
+  if (res && r.seche === "interdit" && PANIERS[res.n - 1].seche.oui) { res.alerteSeche = true; }
+  return res;
+}
+
 // Ce qu'on peut lire sur le texte d'une étiquette (OCR) : matière dominante et température. Les symboles ne sont pas lus.
-const MOTS_DELICAT = ["laine", "wool", "cachemire", "cashmere", "soie", "silk", "dentelle", "angora", "mohair"];
-const MOTS_SYNTH = ["polyester", "elasthanne", "elastane", "spandex", "lycra", "polyamide", "nylon", "acrylique", "polaire"];
-const MOTS_COTON = ["coton", "cotton", "jean", "denim"];
+// Mots de matières dans les principales langues des étiquettes européennes (FR, EN, DE, ES, IT, NL, PT), sans accents.
+const MOTS_DELICAT = ["laine", "wool", "wolle", "lana", "wol", "cachemire", "cashmere", "kaschmir", "cachemira", "caxemira", "soie", "silk", "seide", "seda", "seta", "zijde", "dentelle", "angora", "mohair"];
+const MOTS_SYNTH = ["polyester", "poliester", "poliestere", "elasthanne", "elastane", "elastan", "elastano", "elastam", "elastaan", "spandex", "lycra", "polyamide", "poliamida", "poliammide", "polyamid", "nylon", "acrylique", "acrylic", "acryl", "acrilico", "poliacrilico", "polaire", "polyacrylique"];
+const MOTS_COTON = ["coton", "cotton", "baumwolle", "algodon", "algodao", "cotone", "katoen", "jean", "denim"];
 function lireEtiquette(texte) {
   const t = String(texte || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const score = { delicat: 0, synthetique: 0, coton: 0 };
   const cat = function (m) { return MOTS_DELICAT.indexOf(m) >= 0 ? "delicat" : (MOTS_SYNTH.indexOf(m) >= 0 ? "synthetique" : (MOTS_COTON.indexOf(m) >= 0 ? "coton" : null)); };
-  let trouve = false, m; const re = /(\d{1,3})\s*%\s*([a-z]+)/g;
-  while ((m = re.exec(t))) { const c = cat(m[2]); if (c) { score[c] += Number(m[1]); trouve = true; } }
+  let trouve = false;
+  // Deux écritures existent : « 60% coton » ou « coton 60% ». On retient celle qui associe le plus de matières.
+  const paires = function (re, iNombre, iMot) {
+    const out = []; let m;
+    while ((m = re.exec(t))) { const c = cat(m[iMot]); if (c) { out.push([c, Number(m[iNombre])]); } }
+    return out;
+  };
+  const avant = paires(/(\d{1,3})\s*%\s*([a-z]+)/g, 1, 2), apres = paires(/([a-z]+)\s*:?\s*(\d{1,3})\s*%/g, 2, 1);
+  (apres.length > avant.length ? apres : avant).forEach(function (p) { score[p[0]] += p[1]; trouve = true; });
   if (!trouve) {
     [["delicat", MOTS_DELICAT], ["synthetique", MOTS_SYNTH], ["coton", MOTS_COTON]].forEach(function (p) {
-      if (p[1].some(function (w) { return t.indexOf(w) >= 0; })) { score[p[0]] += 1; trouve = true; }
+      if (p[1].some(function (w) { return new RegExp("\\b" + w + "\\b").test(t); })) { score[p[0]] += 1; trouve = true; }
     });
   }
   let matiere = null;
@@ -213,7 +232,8 @@ function moi() { const m = Profil.courant(); return m ? m.nom : ""; }
 // =====================================================================================
 //  Données partagées (Firebase, sous le code famille) : /linge/paniers, /linge/reglages, /linge/machine
 // =====================================================================================
-let etat = { paniers: {}, reglages: {}, machine: null }, profils = [], signature = "";
+let etat = { paniers: {}, reglages: {}, machine: null, sansseche: {} }, profils = [], signature = "";
+const nbSS = (n) => Number((etat.sansseche || {})["p" + n]) || 0;
 const nb = (n) => Number(etat.paniers["p" + n]) || 0;
 const seuil = (n) => { const s = Number((etat.reglages.seuils || {})["p" + n]); return s > 0 ? s : SEUIL_DEFAUT; };
 const plein = (n) => nb(n) >= seuil(n);
@@ -221,12 +241,15 @@ const plein = (n) => nb(n) >= seuil(n);
 async function charger() {
   try {
     const d = (await Profil.db("GET", "/linge")) || {};
-    const sig = JSON.stringify([d.paniers || {}, d.reglages || {}, d.machine || null]);
+    const sig = JSON.stringify([d.paniers || {}, d.reglages || {}, d.machine || null, d.sansseche || {}]);
     if (sig === signature) { return; }          // rien n'a changé : on ne redessine pas (pas de bouton qui disparaît sous le doigt)
     signature = sig;
-    etat.paniers = d.paniers || {}; etat.reglages = d.reglages || {}; etat.machine = d.machine || null;
+    etat.paniers = d.paniers || {}; etat.reglages = d.reglages || {}; etat.machine = d.machine || null; etat.sansseche = d.sansseche || {};
   } catch (e) { return; }
   dessinerPaniers(); dessinerMachine(); dessinerReglages();
+}
+function razSansSeche(n) {
+  if (nbSS(n) > 0) { etat.sansseche["p" + n] = 0; signature = ""; dessinerPaniers(); Profil.db("PUT", "/linge/sansseche/p" + n, 0).catch(function () {}); }
 }
 async function ecrireCompte(n, valeur) {
   valeur = Math.max(0, Math.min(99, valeur));
@@ -247,6 +270,7 @@ function dessinerPaniers() {
     carte.appendChild(el("div", "pcont", p.contenu));
     const jauge = el("div", "jauge"), barre = el("i"); barre.style.width = pct + "%"; jauge.appendChild(barre); carte.appendChild(jauge);
     carte.appendChild(el("div", "cpt", c + " / " + s + " vêtements"));
+    if (p.seche.oui && nbSS(p.n) > 0) { carte.appendChild(el("div", "tagSeche", "✖ " + nbSS(p.n) + (nbSS(p.n) > 1 ? " vêtements" : " vêtement") + " sans sèche-linge")); }
     const bt = el("div", "pbtn"), moins = el("button", "", "−"), plus = el("button", "", "+");
     moins.setAttribute("aria-label", "Retirer un vêtement du panier " + p.n); plus.setAttribute("aria-label", "Ajouter un vêtement au panier " + p.n);
     moins.onclick = function () { ecrireCompte(p.n, nb(p.n) - 1); }; plus.onclick = function () { ecrireCompte(p.n, nb(p.n) + 1); };
@@ -275,6 +299,7 @@ function dessinerMachine() {
   vide.onclick = function () {
     if (m.fin - Date.now() > 0 && !confirm("La machine n'est pas terminée. L'arrêter dans l'application ?")) { return; }
     etat.machine = null; signature = ""; dessinerMachine(); Profil.db("DELETE", "/linge/machine").catch(function () {});
+    if (!sech) { razSansSeche(m.panier); }
   };
   l.appendChild(vide); b.appendChild(l); z.appendChild(b);
   refMachine = { reste: reste, fini: fini, fin: m.fin }; majReste();
@@ -397,48 +422,83 @@ function ouvrirAssistant() {
       if (!worker) { worker = await Tesseract.createWorker("fra", 1, { logger: function (m) { if (m.status === "recognizing text") { etatOcr.textContent = "Lecture… " + Math.round(m.progress * 100) + " %"; } } }); }
       const r = await worker.recognize(t), lu = lireEtiquette(r.data.text);
       if (lu.matiere) { rep.matiere = lu.matiere; }
+      if (lu.temp && !rep.symbole) { rep.symbole = lu.temp >= 60 ? "60" : "normal"; }
       etatOcr.textContent = (lu.matiere || lu.temp)
-        ? "Lu : " + (lu.matiere ? ({ coton: "coton", synthetique: "synthétique", delicat: "laine / matière délicate" })[lu.matiere] : "matière non reconnue") + (lu.temp ? " · " + lu.temp + " °C" : "") + ". Vérifie et complète ci-dessous (les symboles ne sont pas lus)."
+        ? "Lu : " + (lu.matiere ? ({ coton: "coton", synthetique: "synthétique", delicat: "laine / matière délicate" })[lu.matiere] : "matière non reconnue") + (lu.temp ? " · " + lu.temp + " °C" : "") + ". C'est seulement une suggestion déjà cochée : vérifie-la avec l'étiquette et complète. Le carré du sèche-linge n'est jamais deviné."
         : "Rien de lisible. Réponds simplement aux questions ci-dessous.";
       dessiner();
     } catch (e) { etatOcr.textContent = "Lecture impossible (connexion ou lecteur indisponible). Réponds simplement aux questions ci-dessous."; }
   };
   window.addEventListener("pagehide", arreter);
 
-  // --- Les 3 questions ---
+  // --- Les 4 critères (tous obligatoires) ---
   const zoneQ = el("div"); c.appendChild(zoneQ);
   const res = el("div"); c.appendChild(res);
   const QUESTIONS = [
-    ["couleur", "1. Quelle est la couleur ?", [["clair", "⚪ Blanc / très clair"], ["fonce", "⚫ Foncé"], ["vive", "🌈 Vive ou chaude"], ["mixte", "🎨 Mélangé / imprimé"]]],
-    ["matiere", "2. Quelle est la matière ?", [["coton", "👕 Coton / jean"], ["synthetique", "🏃 Synthétique / sport"], ["delicat", "🧶 Laine, soie, dentelle"], ["maison", "🛏️ Linge de maison"]]],
-    ["symbole", "3. Que dit le symbole de lavage ?", [["delicat", "✋ Délicat / à la main"], ["60", "🔥 60 °C ou plus"], ["normal", "🌡️ 30–40 °C (normal)"]]]
+    ["couleur", "1. Quelle est la couleur du vêtement ?", [["clair", "⚪ Blanc / clair", null], ["fonce", "⚫ Foncé", null], ["vive", "🌈 Couleur vive", null], ["mixte", "🎨 Mélangé / imprimé", null]]],
+    ["matiere", "2. Quelle est la matière majoritaire ?", [["coton", "👕 Coton / lin", null], ["synthetique", "🏃 Synthétique / polyester", null], ["delicat", "🧶 Laine / délicat", null], ["maison", "🛏️ Linge de maison", null]]],
+    ["symbole", "3. Symbole de lavage (la bassine)", [["normal", "30° / 40° normal", "b30"], ["delicat", "Délicat / à la main", "bmain"], ["60", "60° ou plus", "b60"]]],
+    ["seche", "4. Symbole sèche-linge (obligatoire)", [["autorise", "Carré avec rond : sèche-linge autorisé", "carre"], ["interdit", "Carré barré ✖ : sèche-linge INTERDIT", "carrex"]]]
   ];
+  const NOMS_CRITERES = { couleur: "la couleur", matiere: "la matière", symbole: "le symbole de lavage", seche: "le symbole sèche-linge" };
   function dessiner() {
     zoneQ.innerHTML = "";
     QUESTIONS.forEach(function (q) {
       zoneQ.appendChild(el("div", "lbl", q[1]));
-      const ch = el("div", "chips");
+      const ch = el("div", q[2][0][2] ? "chips gros4" : "chips");
       q[2].forEach(function (o) {
         const b = el("button", "chip" + (rep[q[0]] === o[0] ? " on" : ""), o[1]);
+        if (o[2]) { b.insertBefore(picto(o[2]), b.firstChild); }
         b.onclick = function () { rep[q[0]] = rep[q[0]] === o[0] ? null : o[0]; dessiner(); };
         ch.appendChild(b);
       });
       zoneQ.appendChild(ch);
     });
     res.innerHTML = "";
+    const manque = Object.keys(NOMS_CRITERES).filter(function (k) { return !rep[k]; });
     const r = conseil(rep);
-    if (!r) { const a = el("div", "mute", "Réponds aux 3 questions : le panier s'affiche dès que c'est possible."); a.style.marginTop = "16px"; res.appendChild(a); return; }
+    if (!r) { const a = el("div", "mute", "Réponds aux 4 critères : le panier s'affiche dès que c'est possible."); a.style.marginTop = "16px"; res.appendChild(a); return; }
     const p = PANIERS[r.n - 1], carte = el("div", "resultat"); carte.style.setProperty("--c", p.couleur);
-    carte.appendChild(el("div", "mute", "Mets-le dans le panier"));
+    carte.appendChild(el("div", "mute", "Panier recommandé"));
     carte.appendChild(el("div", "grand", String(p.n)));
     const nom = el("b", "", p.nom); nom.style.cssText = "display:block;margin:6px 0;font-family:Georgia,serif;font-weight:normal;font-size:20px"; carte.appendChild(nom);
     carte.appendChild(el("div", "mute", r.raison));
-    const ajout = el("button", "gros", "➕ Mettre dans le panier " + p.n); ajout.style.cssText = "margin:14px 0 0;background:" + p.couleur + ";color:#16221e";
-    ajout.onclick = function () { arreter(); fermer(); ecrireCompte(p.n, nb(p.n) + 1); message("Vêtement ajouté au panier " + p.n + ".", "ok"); };
+    if (r.alerteSeche) {
+      const al = el("div", "alerte", "⚠️ ATTENTION : Ce vêtement va dans le Panier " + p.n + ", mais son étiquette INTERDIT le sèche-linge (à retirer avant séchage)."); al.style.marginTop = "12px"; carte.appendChild(al);
+    }
+    const ajout = el("button", "gros", "➕ Ajouter dans le panier recommandé"); ajout.style.cssText = "margin:14px 0 0;background:" + p.couleur + ";color:#16221e";
+    ajout.disabled = manque.length > 0;
+    if (manque.length) { const reste = el("div", "mute", "Il reste à choisir : " + manque.map(function (k) { return NOMS_CRITERES[k]; }).join(", ") + "."); reste.style.marginTop = "10px"; carte.appendChild(reste); }
+    ajout.onclick = function () {
+      arreter(); fermer(); ecrireCompte(p.n, nb(p.n) + 1);
+      if (r.alerteSeche) {
+        etat.sansseche["p" + p.n] = nbSS(p.n) + 1; signature = ""; dessinerPaniers();
+        Profil.db("PUT", "/linge/sansseche/p" + p.n, nbSS(p.n)).catch(function () {});
+        message("Ajouté au panier " + p.n + ". ⚠️ Étiquette « sèche-linge interdit » : il sera rappelé au moment du séchage.", "ok");
+      } else { message("Vêtement ajouté au panier " + p.n + ".", "ok"); }
+    };
     carte.appendChild(ajout); res.appendChild(carte);
     if (res.scrollIntoView) { res.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
   }
   dessiner();
+}
+// Pictogrammes de lavage dessinés (image intégrée, aucun fichier à ajouter)
+function picto(type) {
+  const C = "%23edefe6", R = "%23e8573f", enc = function (x) { return "data:image/svg+xml;utf8," + x; };
+  const bassine = function (txt, soulign) {
+    return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M6 13h36l-5 23H11z' fill='none' stroke='" + C + "' stroke-width='3' stroke-linejoin='round'/>" +
+      "<path d='M12 20q3-3 6 0t6 0t6 0t6 0' fill='none' stroke='" + C + "' stroke-width='2.2' stroke-linecap='round'/>" +
+      "<text x='24' y='32' font-size='11' text-anchor='middle' fill='" + C + "' font-family='Arial' font-weight='bold'>" + txt + "</text>" +
+      (soulign ? "<path d='M9 43h30' stroke='" + C + "' stroke-width='3' stroke-linecap='round'/>" : "") + "</svg>";
+  };
+  const carre = function (barre) {
+    return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect x='7' y='7' width='34' height='34' rx='3' fill='none' stroke='" + C + "' stroke-width='3'/>" +
+      "<circle cx='24' cy='24' r='11' fill='none' stroke='" + C + "' stroke-width='3'/>" +
+      (barre ? "<path d='M5 5l38 38M43 5L5 43' stroke='" + R + "' stroke-width='4' stroke-linecap='round'/>" : "") + "</svg>";
+  };
+  const svg = type === "b30" ? bassine("30", false) : (type === "bmain" ? bassine("main", true) : (type === "b60" ? bassine("60", false) : carre(type === "carrex")));
+  const im = document.createElement("img"); im.alt = ""; im.src = enc(svg);
+  return im;
 }
 $("oranger").onclick = ouvrirAssistant;
 
@@ -469,7 +529,7 @@ function ouvrirGuide(n, etapeDebut) {
         photos: [["beko-molette.jpg", "Molette de programmes du Beko b300"]] },
       { cases: ["La porte est bien fermée et j'ai appuyé sur Lecture/Pause : le lave-linge tourne."], photos: [] },
       S.oui
-        ? { cases: ["J'ai sorti le linge du lave-linge.", "J'ai nettoyé le filtre à peluches du sèche-linge.", "J'ai vidé le bac d'eau (en haut à gauche) du sèche-linge.", "J'ai sélectionné le programme « " + S.programme + " » sur le sèche-linge."].concat(S.caseNote ? [S.caseNote] : []),
+        ? { cases: ["J'ai sorti le linge du lave-linge.", "J'ai nettoyé le filtre à peluches du sèche-linge.", "J'ai vidé le bac d'eau (en haut à gauche) du sèche-linge.", "J'ai sélectionné le programme « " + S.programme + " » sur le sèche-linge."].concat(S.caseNote ? [S.caseNote] : []).concat(nbSS(p.n) > 0 ? ["J'ai retiré les " + nbSS(p.n) + (nbSS(p.n) > 1 ? " vêtements" : " vêtement") + " dont l'étiquette INTERDIT le sèche-linge (carré barré)."] : []),
             photos: [["highone-filtre.jpg", "Filtre à peluches du High One"], ["highone-bac.jpg", "Bac d'eau, en haut à gauche"], ["highone-molette.jpg", "Sélecteur de programmes du High One"]] }
         : { cases: ["J'ai sorti le linge du lave-linge.", "J'ai étendu le linge : " + S.consigne.charAt(0).toLowerCase() + S.consigne.slice(1)], photos: [] }
     ];
@@ -482,6 +542,7 @@ function ouvrirGuide(n, etapeDebut) {
     corps.appendChild(el("h2", "", etape + ". " + LIBELLES_ETAPES[etape - 1]));
     if (etape === 3) { corps.appendChild(el("div", "info", "Programme : " + p.lavage.programme + " · " + p.lavage.temp + " · " + p.lavage.essorage)); }
     if (etape === 2 && p.alerteChargement) { corps.appendChild(el("div", "alerte", "⚠️ " + p.alerteChargement)); }
+    if (etape === 5 && p.seche.oui && nbSS(p.n) > 0) { corps.appendChild(el("div", "alerte", "✖ ATTENTION : " + nbSS(p.n) + (nbSS(p.n) > 1 ? " vêtements de ce panier ont" : " vêtement de ce panier a") + " une étiquette qui INTERDIT le sèche-linge. Retire-" + (nbSS(p.n) > 1 ? "les" : "le") + " avant de sécher : à étendre à l'air libre.")); }
     if (etape === 5 && p.seche.oui && p.seche.note) { corps.appendChild(el("div", "alerte", "⚠️ " + p.seche.note)); }
     if (etape === 5 && p.seche.oui) { corps.appendChild(el("div", "info", "Sèche-linge High One : programme « " + p.seche.programme + " »")); }
     E.photos.forEach(function (ph) { corps.appendChild(photo(ph[0], ph[1])); });
@@ -540,6 +601,7 @@ function ouvrirGuide(n, etapeDebut) {
       if (etape < 5) { etape++; rendre(); c.scrollTop = 0; return; }
       const m = etat.machine;
       if (m && m.panier === n && m.etape === "lavage") { etat.machine = null; signature = ""; Profil.db("DELETE", "/linge/machine").catch(function () {}); dessinerMachine(); }
+      razSansSeche(p.n);
       fermer(); message("Bravo ! Panier " + p.n + " : cycle terminé.", "ok");
     };
     nav.appendChild(prec); nav.appendChild(suiv); corps.appendChild(nav);

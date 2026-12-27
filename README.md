@@ -46,3 +46,6 @@ Toutes les données sont rangées dans la base Firebase sous un nœud secret `fa
 - Lien de partage pratique : `telephone.html#code=VOTRECODE` (le code est enregistré puis effacé de la barre d'adresse).
 - Scripts Google : le code se met dans Paramètres du projet > Propriétés du script > `CODE_FAMILLE`.
 - `migration-firebase.gs` sert une seule fois à copier les anciennes données ; à supprimer ensuite.
+
+## Mon Linge : tri
+L'assistant exige 4 critères (couleur, matière, symbole de lavage, symbole sèche-linge). La lecture d'étiquette lit seulement le texte, sur le téléphone, sans service d'IA externe. Les vêtements « sèche-linge interdit » sont comptés sous `/linge/sansseche` et rappelés à l'étape 5 du guide.
