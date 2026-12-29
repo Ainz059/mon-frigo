@@ -384,6 +384,17 @@ function chargerTesseract() {
     document.head.appendChild(s);
   });
 }
+function champDuree(parent, defaut) {
+  const ligne = el("div", "row"); ligne.style.alignItems = "center";
+  function champ(valeur, max, unite) {
+    const i = document.createElement("input"); i.type = "number"; i.min = "0"; i.max = String(max); i.value = String(valeur);
+    i.style.cssText = "flex:1;min-width:0"; i.setAttribute("aria-label", unite === "h" ? "Heures" : "Minutes");
+    ligne.appendChild(i); ligne.appendChild(el("b", "", unite)); return i;
+  }
+  const h = champ(Math.floor(defaut / 60), 6, "h"), m = champ(defaut % 60, 59, "min");
+  parent.appendChild(ligne);
+  return function () { return (parseInt(h.value, 10) || 0) * 60 + (parseInt(m.value, 10) || 0); };
+}
 function ouvrirAssistant() {
   const c = modal("Où ranger ce vêtement ?");
   const rep = { couleur: null, matiere: null, symbole: null };
@@ -400,7 +411,7 @@ function ouvrirAssistant() {
   // [titre du groupe, famille utilisée pour le tri, choix]
   const MATIERES = [
     ["Coton et lin", "coton", [["coton", "👕 Coton"], ["lin", "🌾 Lin"], ["jean", "👖 Jean / denim"]]],
-    ["Synthétiques et fibres douces", "synthetique", [["polyester", "🏃 Polyester"], ["polyamide", "🧦 Polyamide / nylon"], ["elasthanne", "🤸 Élasthanne / lycra"], ["acrylique", "🧶 Acrylique"], ["polaire", "🧥 Polaire"], ["modal", "🌿 Modal / lyocell"]]],
+    ["Synthétiques et fibres douces", "synthetique", [["polyester", "🏃 Polyester"], ["polyamide", "🧦 Polyamide / nylon"], ["elasthanne", "🤸 Élasthanne / lycra"], ["acrylique", "🧶 Acrylique"], ["polaire", "🧥 Polaire"], ["modal", "🌿 Modal"], ["lyocell", "🍃 Lyocell"]]],
     ["Fragiles", "delicat", [["laine", "🐑 Laine"], ["cachemire", "🐐 Cachemire"], ["soie", "🎀 Soie"], ["dentelle", "🌸 Dentelle"], ["viscose", "💧 Viscose / rayonne"]]],
     ["Pas un vêtement ?", "maison", [["maison", "🛏️ Serviette, drap, torchon"]]]
   ];
@@ -549,12 +560,12 @@ function ouvrirGuide(n, etapeDebut) {
         corps.appendChild(el("div", "info", "⏱ Minuteur lancé : fin à " + heureTexte(m.fin) + ". La famille sera prévenue à la fin du lavage."));
         bloque = faites < requis;
       } else {
-        corps.appendChild(el("div", "lbl", "Durée affichée par le lave-linge (en minutes)"));
-        const dur = document.createElement("input"); dur.type = "number"; dur.min = "5"; dur.max = "400"; dur.value = String(p.duree); corps.appendChild(dur);
+        corps.appendChild(el("div", "lbl", "Durée affichée par le lave-linge (heures et minutes)"));
+        const dur = champDuree(corps, p.duree);
         corps.appendChild(el("div", "mute", "Valeur habituelle proposée : remplace-la par celle qui s'affiche sur la machine après le choix du programme."));
         const go = el("button", "gros", "▶ Démarrer le minuteur et prévenir la famille à la fin"); go.style.marginTop = "12px"; go.disabled = faites < requis;
         go.onclick = function () {
-          const mn = Math.max(5, Math.min(400, parseInt(dur.value, 10) || p.duree));
+          const mn = Math.max(5, Math.min(400, dur() || p.duree));
           demarrer("lavage", mn).then(function () { rendre(); }).catch(function () { message("Hors ligne : minuteur non enregistré.", "err"); rendre(); });
         };
         corps.appendChild(go); bloque = true; raison = faites < requis ? "Coche la case, puis démarre le minuteur." : "Démarre le minuteur pour continuer.";
@@ -564,10 +575,10 @@ function ouvrirGuide(n, etapeDebut) {
       const m = etat.machine, sechageLance = !!(m && m.panier === n && m.etape === "sechage");
       if (sechageLance) { corps.appendChild(el("div", "info", "⏱ Minuteur du sèche-linge lancé : fin à " + heureTexte(m.fin) + ".")); }
       else {
-        corps.appendChild(el("div", "lbl", "Minuteur du sèche-linge (facultatif) : durée affichée, en minutes"));
-        const dur = document.createElement("input"); dur.type = "number"; dur.min = "5"; dur.max = "300"; dur.value = String(DUREE_SECHAGE); corps.appendChild(dur);
+        corps.appendChild(el("div", "lbl", "Minuteur du sèche-linge (facultatif) : durée affichée (heures et minutes)"));
+        const dur = champDuree(corps, DUREE_SECHAGE);
         const go = el("button", "alt", "▶ Démarrer le minuteur du sèche-linge"); go.style.marginTop = "8px";
-        go.onclick = function () { demarrer("sechage", Math.max(5, Math.min(300, parseInt(dur.value, 10) || DUREE_SECHAGE))).then(rendre).catch(function () { message("Hors ligne : minuteur non enregistré.", "err"); }); };
+        go.onclick = function () { demarrer("sechage", Math.max(5, Math.min(300, dur() || DUREE_SECHAGE))).then(rendre).catch(function () { message("Hors ligne : minuteur non enregistré.", "err"); }); };
         corps.appendChild(go);
       }
     }
